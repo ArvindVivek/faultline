@@ -25,7 +25,7 @@ async function investigate(page: Page) {
 }
 
 const report = (page: Page) => page.getByRole("button", { name: "Replay" });
-const headline = (page: Page) => page.getByRole("region", { name: "What is happening" }).getByRole("heading");
+const headline = (page: Page) => page.getByRole("region", { name: "What is happening" }).getByRole("heading", { level: 2 });
 
 /** Steps through the story with the arrow key and returns every headline on the way. */
 async function stepTo(page: Page, end: Locator): Promise<string[]> {
@@ -52,7 +52,7 @@ for (const [title, cause] of ready) {
     await breakIt(page, title);
     const told = await stepTo(page, report(page));
     if (title.includes("orders")) expect(told.join()).toContain("Instructions hidden in customer text were blocked");
-    await expect(page.getByText("Resolved", { exact: true })).toBeVisible();
+    await expect(page.getByRole("article").getByText("Resolved", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "Cause" })).toContainText(cause);
     expect(seen.liveCalls).toEqual([]);
     expect(seen.problems).toEqual([]);
@@ -89,7 +89,7 @@ test("a database repair waits for a person, and the record is intact", async ({ 
   await stepTo(page, approve);
   await approve.click();
   await stepTo(page, report(page));
-  await expect(page.getByText("Resolved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("article").getByText("Resolved", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: /^Journal/ }).click();
   await page.getByRole("button", { name: "Check the record" }).click();
   await expect(page.getByText(/Intact\. \d+ rows checked/)).toBeVisible();
@@ -115,7 +115,7 @@ test("the engine picks up where it stopped, even after a page reload", async ({ 
   await page.waitForTimeout(1500);
   await page.reload();
   await stepTo(page, report(page));
-  await expect(page.getByText("Resolved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("article").getByText("Resolved", { exact: true })).toBeVisible();
   expect(seen.problems).toEqual([]);
 });
 
@@ -129,7 +129,7 @@ test("a visitor's own outage is still solved when the AI service refuses", async
   await page.getByRole("dialog").getByRole("button", { name: /Break/ }).last().click();
   await investigate(page);
   await stepTo(page, report(page));
-  await expect(page.getByText("Resolved", { exact: true })).toBeVisible();
+  await expect(page.getByRole("article").getByText("Resolved", { exact: true })).toBeVisible();
 });
 
 test("a first visit has past incidents to read, replay and put back", async ({ page }) => {
