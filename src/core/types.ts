@@ -204,7 +204,9 @@ export interface RunSpec {
   omit: string[];
   /** Applied at the start of the second pass over the tape. */
   secondPass?: { apply?: string[]; op?: ChangeOp[]; restart?: ServiceId[] };
-  /** 0 is the exact tape. Others shift arrival times slightly. */
+  /** For the "repair" arm: what is done to the failing copy at the start of the second pass. */
+  repair?: RepairAction[];
+  /** 0 is the exact tape, 1 and 2 shift arrivals slightly, 100 and up are different shoppers. */
   variant: number;
 }
 
