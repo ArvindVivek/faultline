@@ -24,7 +24,23 @@ export function repairOptions(cause: Change[]): Repair[] {
     });
   }
   options.push(...undoable);
-  for (const c of cause) options.push(...workarounds(c));
+  const around = cause.flatMap(workarounds);
+  options.push(...around);
+  // When our own change and the outside world each did damage, neither answer is enough alone.
+  if (undoable.length > 0) {
+    for (const w of around) {
+      const parts = [...undoable, w];
+      options.push({
+        title: `${undoable.map((o) => o.title).join(", ")}, and ${w.title.charAt(0).toLowerCase()}${w.title.slice(1)}`,
+        why: "Answers both parts of the cause, in case one of them alone is not enough.",
+        actions: parts.flatMap((o) => o.actions),
+        risk: parts.some((o) => o.risk === "high") ? "high" : "low",
+        riskReason: parts.find((o) => o.risk === "high")?.riskReason ?? LOW,
+        gradual: parts.every((o) => o.gradual),
+        undo: parts.map((o) => o.undo).join(" "),
+      });
+    }
+  }
   return options.map((o, i) => ({ id: `r${i + 1}`, ...o }));
 }
 

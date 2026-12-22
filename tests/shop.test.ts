@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runSpec } from "../src/core/lab/run";
-import { onItsOwn, untouched, without } from "../src/core/lab/specs";
+import { repairOptions } from "../src/core/engine/repairs";
+import { onItsOwn, repairRuns, untouched, without } from "../src/core/lab/specs";
 import { Clock, Slots } from "../src/core/sim/clock";
 import { SCENARIOS, composeScenario } from "../src/core/scenarios";
 import { LiveShop } from "../src/core/shop/live";
@@ -62,6 +63,20 @@ describe("the shop on real Postgres", () => {
     expect((await run(without(["c1"])[0]!)).failed).toBe(false);
     expect((await run(without(["c2"])[0]!)).failed).toBe(true);
     expect((await run(onItsOwn(["c1"], facts.changes)[0]!)).failed).toBe(true);
+  });
+
+  it("does not blame one change for two failures when the second one is slower to show", async () => {
+    const { capture } = (await breakShop(composeScenario(["memory_leak", "bad_deploy"], ["banner_deploy", "log_setting"], false)))!;
+    const id = capture.facts.changes.find((c) => c.op.t === "deploy" && c.op.commit === "round-totals")!.id;
+    expect((await runSpec(await freshDb(), capture.facts, without([id])[0]!)).failed).toBe(true);
+  });
+
+  it("heals a bug and a slow bank only when both are answered", async () => {
+    const { facts } = (await breakShop(composeScenario(["slow_bank", "bad_deploy"], ["label_deploy", "log_setting", "receipt_deploy"], false)))!.capture;
+    const cause = facts.changes.filter((c) => c.op.t === "bank" || (c.op.t === "deploy" && c.op.commit === "round-totals"));
+    const healed: boolean[] = [];
+    for (const o of repairOptions(cause)) healed.push(!(await runSpec(await freshDb(), facts, repairRuns(o.id, o.actions)[0]!)).failed);
+    expect(healed).toEqual([false, false, true]);
   });
 
   const faults: FaultId[] = ["connection_leak", "missing_index", "memory_leak", "bad_deploy", "small_pool", "chatty_deploy", "slow_bank", "short_timeout", "traffic_spike", "smaller_payment_pool"];
