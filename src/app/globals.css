@@ -29,7 +29,6 @@
   --ok: #52c794;
   --ok-soft: rgb(82 199 148 / 0.09);
   /* The glow inside the crack. Art only: it never means a state. */
-  --ember: #ff9254;
   --wait: #e8b04b;
   --wait-soft: rgb(232 176 75 / 0.09);
   --wait-line: rgb(232 176 75 / 0.42);
@@ -58,7 +57,6 @@
   --color-fail-line: var(--fail-line);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
-  --color-ember: var(--ember);
   --color-wait: var(--wait);
   --color-wait-soft: var(--wait-soft);
   --color-wait-line: var(--wait-line);

@@ -9,7 +9,6 @@ Read `docs/ARCHITECTURE.md` first. Rule of the project: agents suggest, experime
 - `npx tsx scripts/record.ts [scenario]` records answers for the built-in outages through Claude Code (no API cost).
 - `npx tsx scripts/arena.ts practice` and `exam 1|2|3|4` make `src/data/practice.json`, `lessons.json` and `bench.json` (newest exam).
 - `npx tsx scripts/sweep.ts <part> <parts>` runs all 55 outages a visitor can build with no AI, then `sweep.ts publish`.
-- `npx tsx scripts/build-example.ts` saves the real run the landing page shows.
 - `npx tsx scripts/build-history.ts` makes the seven sample incidents (about 2.5 minutes, no API cost).
 
 ## Things that will bite you
