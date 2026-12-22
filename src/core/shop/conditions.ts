@@ -17,7 +17,9 @@ export function measureConditions(tape: ShopRequest[], records: RequestRecord[],
   const recent = tape.filter((r) => r.at > now - 5000).length / 5;
   const factor = recent / NORMAL_RATE;
   if (factor >= NOTICEABLE) {
-    const at = firstJump(tape.map((r) => r.at), now, NORMAL_RATE * NOTICEABLE);
+    // A quiet last second can hide where the crowd began. The five busy seconds are then the best answer.
+    const jump = firstJump(tape.map((r) => r.at), now, NORMAL_RATE * NOTICEABLE);
+    const at = jump < now ? jump : now - 5000;
     const during = tape.filter((r) => r.at >= at).length / ((now - at) / 1000);
     out.push({ at, op: { t: "traffic", factor: round(during / NORMAL_RATE) } });
   }
