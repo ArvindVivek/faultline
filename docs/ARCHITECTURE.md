@@ -66,7 +66,8 @@ measures them from telemetry and adds them as suspects marked "outside".
 Each runs three times: once on the exact traffic, twice with shoppers arriving up to 60 ms earlier or later. The last
 row matters because many outages go away after any restart, which makes the wrong fix look like a cure.
 
-The recording lasts about 14 seconds of shop time, which is too short to clear anyone. So every copy that could end
+The recording is as long as the outage took to trip the alarm, 13 to 39 seconds of shop time for a single fault, which
+can be too short to clear anyone. So every copy that could end
 healthy keeps going for 45 seconds more with new shoppers, arriving as fast as they were when the recording ended, and
 stops the moment it fails. Before this, a copy could look healthy only because a second, slower failure had not shown
 yet, and half a cause passed as the whole one in 6 of the 55 outages a visitor can build. `scripts/sweep.ts` runs all
