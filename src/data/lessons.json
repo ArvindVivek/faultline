@@ -1,1 +1,3 @@
-[]
+[
+ "Sort changes into harmless (wording, labels, banners, log levels) and risky (code behavior, caching, settings, migrations, slow dependencies, traffic). Your first theory should list every risky change together, not only the one best matching the error."
+]

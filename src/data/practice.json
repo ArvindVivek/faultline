@@ -1,0 +1,240 @@
+{
+ "generatedAt": "2026-12-22T06:16:32.036Z",
+ "note": "Scores count drills where the Lead's first theory was exactly the true cause, before any experiment.",
+ "drills": [
+  {
+   "id": "own-small_pool-traffic_spike-banner_deploy-log_setting-receipt_deploy",
+   "title": "Too few connections + Traffic spike",
+   "faults": [
+    "Too few connections",
+    "Traffic spike"
+   ],
+   "decoys": [
+    "New banner",
+    "More logging",
+    "Receipt wording"
+   ],
+   "accepted": false,
+   "why": "One of the two causes does nothing, so there is no single right answer."
+  },
+  {
+   "id": "own-slow_bank-smaller_payment_pool-label_deploy-receipt_deploy",
+   "title": "Slow bank + Payments starved",
+   "faults": [
+    "Slow bank",
+    "Payments starved"
+   ],
+   "decoys": [
+    "Stock labels",
+    "Receipt wording"
+   ],
+   "accepted": true,
+   "why": "It breaks the shop, and removing the causes heals it."
+  },
+  {
+   "id": "own-chatty_deploy-traffic_spike-banner_deploy-label_deploy-receipt_deploy",
+   "title": "Too many queries + Traffic spike",
+   "faults": [
+    "Too many queries",
+    "Traffic spike"
+   ],
+   "decoys": [
+    "New banner",
+    "Stock labels",
+    "Receipt wording"
+   ],
+   "accepted": false,
+   "why": "One of the two causes does nothing, so there is no single right answer."
+  },
+  {
+   "id": "own-missing_index-small_pool-label_deploy-log_setting",
+   "title": "Missing index + Too few connections",
+   "faults": [
+    "Missing index",
+    "Too few connections"
+   ],
+   "decoys": [
+    "Stock labels",
+    "More logging"
+   ],
+   "accepted": false,
+   "why": "One of the two causes does nothing, so there is no single right answer."
+  },
+  {
+   "id": "own-connection_leak-slow_bank-banner_deploy-log_setting-receipt_deploy",
+   "title": "Connection leak + Slow bank",
+   "faults": [
+    "Connection leak",
+    "Slow bank"
+   ],
+   "decoys": [
+    "New banner",
+    "More logging",
+    "Receipt wording"
+   ],
+   "accepted": true,
+   "why": "It breaks the shop, and removing the causes heals it."
+  },
+  {
+   "id": "own-memory_leak-traffic_spike-banner_deploy-label_deploy-log_setting-receipt_deploy",
+   "title": "Memory leak + Traffic spike",
+   "faults": [
+    "Memory leak",
+    "Traffic spike"
+   ],
+   "decoys": [
+    "New banner",
+    "Stock labels",
+    "More logging",
+    "Receipt wording"
+   ],
+   "accepted": true,
+   "why": "It breaks the shop, and removing the causes heals it."
+  },
+  {
+   "id": "own-connection_leak-smaller_payment_pool-label_deploy-receipt_deploy",
+   "title": "Connection leak + Payments starved",
+   "faults": [
+    "Connection leak",
+    "Payments starved"
+   ],
+   "decoys": [
+    "Stock labels",
+    "Receipt wording"
+   ],
+   "accepted": false,
+   "why": "One of the two causes does nothing, so there is no single right answer."
+  },
+  {
+   "id": "own-slow_bank-small_pool-banner_deploy-log_setting-receipt_deploy",
+   "title": "Slow bank + Too few connections",
+   "faults": [
+    "Slow bank",
+    "Too few connections"
+   ],
+   "decoys": [
+    "New banner",
+    "More logging",
+    "Receipt wording"
+   ],
+   "accepted": false,
+   "why": "One of the two causes does nothing, so there is no single right answer."
+  },
+  {
+   "id": "own-memory_leak-slow_bank-banner_deploy-receipt_deploy",
+   "title": "Memory leak + Slow bank",
+   "faults": [
+    "Memory leak",
+    "Slow bank"
+   ],
+   "decoys": [
+    "New banner",
+    "Receipt wording"
+   ],
+   "accepted": true,
+   "why": "It breaks the shop, and removing the causes heals it."
+  },
+  {
+   "id": "own-slow_bank-traffic_spike-label_deploy-log_setting-receipt_deploy",
+   "title": "Slow bank + Traffic spike",
+   "faults": [
+    "Slow bank",
+    "Traffic spike"
+   ],
+   "decoys": [
+    "Stock labels",
+    "More logging",
+    "Receipt wording"
+   ],
+   "accepted": true,
+   "why": "It breaks the shop, and removing the causes heals it."
+  },
+  {
+   "id": "own-short_timeout-smaller_payment_pool-banner_deploy-label_deploy-receipt_deploy",
+   "title": "Impatient timeout + Payments starved",
+   "faults": [
+    "Impatient timeout",
+    "Payments starved"
+   ],
+   "decoys": [
+    "New banner",
+    "Stock labels",
+    "Receipt wording"
+   ],
+   "accepted": true,
+   "why": "It breaks the shop, and removing the causes heals it."
+  },
+  {
+   "id": "own-connection_leak-missing_index-banner_deploy-label_deploy-log_setting",
+   "title": "Connection leak + Missing index",
+   "faults": [
+    "Connection leak",
+    "Missing index"
+   ],
+   "decoys": [
+    "New banner",
+    "Stock labels",
+    "More logging"
+   ],
+   "accepted": true,
+   "why": "It breaks the shop, and removing the causes heals it."
+  }
+ ],
+ "versions": [
+  {
+   "id": "v1",
+   "parent": null,
+   "lesson": "No advice. The starting point.",
+   "kept": true,
+   "fixed": 0,
+   "broke": 0,
+   "score": 3,
+   "total": 7,
+   "reason": "First version."
+  },
+  {
+   "id": "v2",
+   "parent": "v1",
+   "lesson": "Outages often need two causes together. Don't stop at the obvious one: also name the other change that could affect load, latency, timeouts, capacity, memory or queries, even in another service. Ignore cosmetic wording, label, banner and logging changes.",
+   "kept": false,
+   "fixed": 0,
+   "broke": 0,
+   "score": 3,
+   "total": 7,
+   "reason": "It did not fix any drill."
+  },
+  {
+   "id": "v3",
+   "parent": "v1",
+   "lesson": "Always name exactly two causes, never one. After picking the obvious change, add the most suspicious remaining one: behavior, caching, config-value, database, traffic or dependency changes, even if seemingly unrelated. Skip wording, labels, banners, logging.",
+   "kept": false,
+   "fixed": 0,
+   "broke": 2,
+   "score": 1,
+   "total": 7,
+   "reason": "It broke drills that were right before."
+  },
+  {
+   "id": "v4",
+   "parent": "v1",
+   "lesson": "Before answering, check every earlier change that alters behavior, caching, timeouts, dependencies or load. If one precedes your main suspect, list both as joint causes, even when one alone seems sufficient. Exclude cosmetic or logging changes.",
+   "kept": false,
+   "fixed": 0,
+   "broke": 2,
+   "score": 1,
+   "total": 7,
+   "reason": "It broke drills that were right before."
+  },
+  {
+   "id": "v5",
+   "parent": "v1",
+   "lesson": "Sort changes into harmless (wording, labels, banners, log levels) and risky (code behavior, caching, settings, migrations, slow dependencies, traffic). Your first theory should list every risky change together, not only the one best matching the error.",
+   "kept": true,
+   "fixed": 2,
+   "broke": 0,
+   "score": 5,
+   "total": 7,
+   "reason": "It fixed drills and broke none."
+  }
+ ]
+}
