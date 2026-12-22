@@ -559,7 +559,8 @@ export function canaryIsBetter(canary: Health, stable: Health): boolean {
 }
 
 function rolloutNote(percent: number, seen: { canary: Health; stable: Health; all: Health }, ok: boolean): string {
-  const say = (h: Health) => `${Math.round(errorsIn(h) * 100)}% of requests failing`;
+  const slowest = (h: Health) => (Math.max(0, ...h.routes.map((r) => r.p95)) / 1000).toFixed(1);
+  const say = (h: Health) => `${Math.round(errorsIn(h) * 100)}% of requests failing, slowest page ${slowest(h)} s`;
   if (percent === 100) return ok ? `Everyone is on the repaired version. ${say(seen.all)}.` : `Still unhealthy with everyone on the repaired version. ${say(seen.all)}.`;
   return `Repaired version: ${say(seen.canary)}. Everyone else: ${say(seen.stable)}.`;
 }
