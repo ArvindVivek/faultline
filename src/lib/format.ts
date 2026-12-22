@@ -366,3 +366,17 @@ export function eventText(e: JournalEvent): string {
       return e.outcome === "resolved" ? "Closed: resolved" : "Closed: needs a person";
   }
 }
+
+const shortName = (c: Change): string => (c.op.t === "setting" ? c.op.key : c.op.t === "traffic" ? "the traffic rise" : c.op.t === "bank" ? "the slow bank" : c.op.t === "migration" ? "the database change" : `"${c.title}"`);
+
+/** Agents call changes c1, c2 and so on. A reader sees a name instead, or nothing where the code only repeats. */
+export function withNames(text: string, changes: Change[]): string {
+  const said = text
+    .replace(/ \(c\d+(?:(?:, | and |, and |\/)c\d+)*\)/g, "")
+    .replace(/ (?:in|from) c\d+\b(?!'|\/|,| and c| or c)/g, "")
+    .replace(/\bc\d+\b/g, (id) => {
+      const c = changes.find((x) => x.id === id);
+      return c ? shortName(c) : id;
+    });
+  return said.charAt(0).toUpperCase() + said.slice(1);
+}
