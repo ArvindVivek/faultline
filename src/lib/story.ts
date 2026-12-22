@@ -40,8 +40,8 @@ export interface Scene {
 const INVESTIGATORS = ["traces", "data", "changes"] as const;
 export const TEST_ARMS = ["fixed", "isolation", "putback", "unrelated"] as const;
 
-/** Reading speeds, tuned by watching the whole story: about two minutes for one plain outage. */
-const MS = { think: 2600, lookup: 1700, answer: 6500, item: 2800, copy: 1500, arm: 3400, verdict: 4200, proof: 6000, diff: 5200, step: 3600 };
+/** Reading speeds, tuned by watching the whole story: about two and a half minutes for one plain outage. */
+const MS = { think: 1800, lookup: 3400, answer: 6500, item: 2800, copy: 1300, arm: 3600, verdict: 3800, proof: 5200, diff: 5600, step: 3600 };
 
 /** Long enough to read a text that an agent wrote: about 260 words a minute, after it has arrived. */
 const toRead = (text: string | undefined, atLeast: number): number => Math.max(atLeast, 2600 + (text?.split(/\s+/).length ?? 0) * 240);
@@ -130,7 +130,7 @@ export function toScenes(view: IncidentView): Scene[] {
   return closed ? scenes.map((s) => ({ ...s, beats: s.beats.filter((b) => b.ready) })) : scenes;
 }
 
-const isTrimmed = (id: string) => /^[tr]\d+a+$/.test(id);
+export const isTrimmed = (id: string) => /^[tr]\d+a+$/.test(id);
 export const isHostile = (path: string[]) => /note/i.test(path[0] ?? "");
 
 // ---------------------------------------------------------------- what the other pages may show
@@ -184,6 +184,19 @@ function sceneOf(e: JournalEvent, view: IncidentView): string | null {
     case "closed":
       return "report";
   }
+}
+
+/** When the engine really did each step, in milliseconds after the alarm. */
+export function timesOf(view: IncidentView): Map<string, { from: number; to: number }> {
+  const start = view.rows[0]?.wall ?? 0;
+  const times = new Map<string, { from: number; to: number }>();
+  for (const row of view.rows) {
+    const id = row.event.type === "opened" ? "alarm" : sceneOf(row.event, view);
+    if (!id) continue;
+    const at = row.wall - start;
+    times.set(id, { from: times.get(id)?.from ?? at, to: at });
+  }
+  return times;
 }
 
 /** The incident as far as its story has been told, so no other page gives away the ending. */
