@@ -3,6 +3,8 @@ import { NORMAL_RATE } from "./traffic";
 
 /** The bank's usual answer time, learned from healthy traffic. */
 const NORMAL_BANK_MS = 120;
+/** In healthy traffic an answer takes up to 20% more or less than usual. */
+const SPREAD = 0.2;
 const NOTICEABLE = 1.8;
 
 /**
@@ -20,20 +22,36 @@ export function measureConditions(tape: ShopRequest[], records: RequestRecord[],
     out.push({ at, op: { t: "traffic", factor: round(during / NORMAL_RATE) } });
   }
 
-  // A call cut off by our own timeout still proves the bank took at least that long.
   const calls = records.flatMap((r) => r.spans.filter((s) => s.node === "bank")).sort((a, b) => a.start - b.start);
-  const answered = calls.filter((c) => !c.error);
   const last = calls.slice(-8);
-  const slowest = median(last.map((c) => c.ms)) / NORMAL_BANK_MS;
-  const slowAnswers = answered.filter((c) => c.ms > NORMAL_BANK_MS * NOTICEABLE);
-  if (last.length >= 4 && (slowest >= NOTICEABLE || slowAnswers.length >= 3)) {
-    const evidence = slowAnswers.length >= 2 ? slowAnswers : last;
-    const first = calls.find((c) => c.ms > NORMAL_BANK_MS * NOTICEABLE);
-    // The largest answer we saw is the best single guide: shorter ones may be survivors of the timeout.
-    const top = Math.max(...evidence.map((c) => c.ms)) / (NORMAL_BANK_MS * 1.2);
-    out.push({ at: Math.floor((first?.start ?? now) - 200), op: { t: "bank", factor: round(Math.max(top, slowest)) } });
+  const slowAnswers = calls.filter((c) => !c.error && c.ms > NORMAL_BANK_MS * NOTICEABLE);
+  if (last.length >= 4 && (median(last.map((c) => c.ms)) >= NORMAL_BANK_MS * NOTICEABLE || slowAnswers.length >= 3)) {
+    const first = calls.find((c) => c.ms > NORMAL_BANK_MS * NOTICEABLE)!;
+    const since = calls.filter((c) => c.start >= first.start);
+    out.push({ at: Math.floor(first.start - 200), op: { t: "bank", factor: bankSlowdown(since.map((c) => ({ ms: c.ms, cutOff: !!c.error }))) } });
   }
   return out;
+}
+
+/**
+ * How many times slower than usual the bank is, as the value that best explains every call seen.
+ * A call cut off by our own timeout only says "at least this long". Reading it as the answer time
+ * would make the rebuilt bank too fast, and calls that failed live would succeed in the copy.
+ */
+export function bankSlowdown(calls: { ms: number; cutOff: boolean }[]): number {
+  let best = 1;
+  let bestScore = -Infinity;
+  for (let tenths = 10; tenths <= 400; tenths++) {
+    const usual = (NORMAL_BANK_MS * tenths) / 10;
+    const [low, high] = [usual * (1 - SPREAD), usual * (1 + SPREAD)];
+    let score = 0;
+    for (const c of calls) {
+      const chance = c.cutOff ? Math.min(1, Math.max(0, (high - c.ms) / (high - low))) : c.ms >= low - 1 && c.ms <= high + 1 ? 1 / (high - low) : 0;
+      score += Math.log(Math.max(chance, 1e-9));
+    }
+    if (score > bestScore + 1e-9) [best, bestScore] = [tenths / 10, score];
+  }
+  return best;
 }
 
 /** First second from which arrivals stay above `perSec`. */
