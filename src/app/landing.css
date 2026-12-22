@@ -17,6 +17,10 @@
   pointer-events: none;
   background: radial-gradient(60% 34% at 50% 74%, rgb(120 48 18 / 0.28), transparent 70%), var(--canvas);
 }
+.lp-canvas,
+.lp-stage > :not(.lp-canvas) {
+  filter: opacity(var(--lp-picture, 1));
+}
 .lp-canvas {
   position: absolute;
   inset: 0;

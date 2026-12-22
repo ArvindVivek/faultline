@@ -93,4 +93,11 @@ export function measure() {
   wish.healed = wish.scene === "end" && end.top < h * 0.45;
   wish.visible = !(proof.top <= 0 && proof.bottom >= h);
   tell({ healed: wish.healed, scene: wish.scene });
+
+  // The picture steps aside while one headline leaves and the next one passes over it.
+  const clear = (from: number, to: number, v: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
+  const away = play.top > 0 && play.top < h ? Math.max(clear(0.62, 0.95, play.top / h), clear(0.16, 0, play.top / h)) : 1;
+  const back = end.top > 0 && end.top < h ? clear(0.26, 0, end.top / h) : 1;
+  const root = document.documentElement.style;
+  root.setProperty("--lp-picture", String(Math.min(away, back)));
 }
