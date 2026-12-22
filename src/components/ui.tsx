@@ -68,12 +68,12 @@ export function Diff({ text, label }: { text: string; label?: ReactNode }) {
   return (
     <figure className="min-w-0 overflow-hidden rounded-md border bg-canvas">
       {label && <figcaption className="border-b px-3 py-1.5 text-2xs text-ink-3">{label}</figcaption>}
-      <pre tabIndex={0} className="scroll-quiet overflow-x-auto py-1.5 font-mono text-xs leading-5">
+      <pre className="py-1.5 font-mono text-xs leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">
         {text.split("\n").map((line, i) => (
           <div
             key={i}
             className={cx(
-              "w-max min-w-full px-3",
+              "pr-3 pl-[34px] -indent-[22px]", // a wrapped line hangs under its own code
               line.startsWith("+") ? "bg-white/[0.06] text-ink" : line.startsWith("-") ? "bg-white/[0.03] text-ink-2" : "text-ink-3",
             )}
           >
