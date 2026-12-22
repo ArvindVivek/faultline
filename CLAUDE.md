@@ -3,12 +3,14 @@
 Read `docs/ARCHITECTURE.md` first. Rule of the project: agents suggest, experiments test, code decides.
 
 ## Commands
-- `npm run dev` builds the workers, then starts the app. `?mock=1` shows sample data with no shop.
+- `npm run dev` builds the workers, then starts the app. The workers are
+  prebuilt files in `public/engine`: after a change in `src/workers` or `src/core`, run `npm run workers`, or the old engine keeps running.
 - `npm run gate` = typecheck, lint, unit tests, build. `npm run e2e` drives the real shop in Chromium.
 - `npx tsx scripts/record.ts [scenario]` records answers for the built-in outages through Claude Code (no API cost).
 - `npx tsx scripts/arena.ts practice` and `exam 1|2|3|4` make `src/data/practice.json`, `lessons.json` and `bench.json` (newest exam).
 - `npx tsx scripts/sweep.ts <part> <parts>` runs all 55 outages a visitor can build with no AI, then `sweep.ts publish`.
 - `npx tsx scripts/build-example.ts` saves the real run the landing page shows.
+- `npx tsx scripts/build-history.ts` makes the seven sample incidents (about 2.5 minutes, no API cost).
 
 ## Things that will bite you
 - **Recorded answers are found by a hash of the exact question.** Any change to a prompt, a lesson, the shop, the
@@ -26,6 +28,9 @@ Read `docs/ARCHITECTURE.md` first. Rule of the project: agents suggest, experime
 - **`src/server/inputs.ts` lists exactly what each step may receive.** Change what the engine sends and it must change too.
 - **A call cut off by our own timeout is a lower bound, not an answer time.** See `bankSlowdown`.
 - **Exams are never used for practice.** If a fix comes from an exam result, write a new exam before grading the fix.
+- **The story reads rows that may be far ahead of it.** The engine is usually done while the reader is at the alarm, so
+  a check in `toScenes` must ask about its own round or scene, never about the whole incident. Once this hid a second round.
+- **`story/parts.tsx` is used by server pages.** Import `cx` from `classes.ts` there, not from `ui.tsx`.
 - Tests and scripts are slow on a busy Mac. Split them and check `uptime` before blaming the code.
 
 ## Secrets and spending
