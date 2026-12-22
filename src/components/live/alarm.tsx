@@ -3,21 +3,13 @@
 import { ArrowRight, Pause, Siren } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties } from "react";
-import type { IncidentView, NodeId } from "@/core/types";
-import { NODE_LABEL, ROUTE_LABEL, pct, speed } from "@/lib/format";
+import type { IncidentView } from "@/core/types";
+import { brokenNode, NODE_LABEL, ROUTE_LABEL, pct, speed } from "@/lib/format";
 import { storyStore } from "@/lib/story-store";
 import { Button } from "../ui";
 
 /** Long enough to read the alarm and find the red part on the map. */
 const LOOK_MS = 11_000;
-
-/** The part that hurts most, compared with how it usually behaves. */
-export function brokenNode(view: IncidentView): NodeId | null {
-  const { fingerprint, nodes } = view.facts;
-  const score = (n: (typeof nodes)[number]) => (fingerprint.kind === "slow" ? n.p95 / Math.max(1, n.baselineP95) : n.errorRate);
-  const worst = nodes.filter((n) => n.node !== "gateway").sort((a, b) => score(b) - score(a))[0];
-  return worst && score(worst) > (fingerprint.kind === "slow" ? 1.5 : 0.02) ? worst.node : "gateway";
-}
 
 /** The alarm, right where it rang. After a calm look, it leads to the investigation. */
 export function Alarm({ view }: { view: IncidentView }) {
@@ -48,7 +40,7 @@ export function Alarm({ view }: { view: IncidentView }) {
             {ROUTE_LABEL[f.route]} is {f.kind === "slow" ? "far too slow" : "failing"}
           </h1>
           <p className="mt-0.5 text-base text-ink-2">
-            {f.kind === "slow" ? `It takes ${speed(f.p95)}.` : `${pct(f.errorRate)} of tries fail.`} {node && `The trouble shows at ${NODE_LABEL[node]}.`}
+            {f.kind === "slow" ? `It takes ${speed(f.p95)}.` : `${pct(f.errorRate)} of tries fail.`} {`It shows at ${NODE_LABEL[node]}.`}
           </p>
         </div>
         <span className="flex gap-2">

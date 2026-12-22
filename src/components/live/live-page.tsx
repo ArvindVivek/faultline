@@ -5,13 +5,13 @@ import Link from "next/link";
 import { useState } from "react";
 import type { Change, LiveTick } from "@/core/types";
 import { useFaultline, useStory } from "@/lib/faultline-context";
-import { changeKind, ERROR_LABEL, NODE_LABEL, ROUTE_LABEL, shopSentence, shopTime, speed } from "@/lib/format";
+import { brokenNode, changeKind, ERROR_LABEL, NODE_LABEL, ROUTE_LABEL, shopSentence, shopTime, speed } from "@/lib/format";
 import { Explained } from "../explained";
 import { BootNote } from "../shell";
 import { useShell } from "../shell-context";
 import { Button, buttonClass, cx, Id, Kbd, Skeleton, StatusIcon, Tag } from "../ui";
 import { RouteRows } from "./route-rows";
-import { Alarm, brokenNode } from "./alarm";
+import { Alarm } from "./alarm";
 import { ServiceMap } from "./service-map";
 
 /** News from the engine that is not an incident. It leaves when closed, or when the next outage starts. */

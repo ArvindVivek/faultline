@@ -380,3 +380,12 @@ export function withNames(text: string, changes: Change[]): string {
     });
   return said.charAt(0).toUpperCase() + said.slice(1);
 }
+
+/** The part of the shop a person should look at first: the one shown in red, else the most unusual one. */
+export function brokenNode(view: IncidentView): NodeId {
+  const { fingerprint, nodes } = view.facts;
+  const score = (n: NodeStat) => (fingerprint.kind === "slow" ? n.p95 / Math.max(1, n.baselineP95) : n.errorRate);
+  const inside = nodes.filter((n) => n.node !== "gateway").sort((a, b) => score(b) - score(a));
+  const worst = inside.find((n) => nodeState(n) === "fail") ?? inside[0];
+  return worst && score(worst) > (fingerprint.kind === "slow" ? 1.5 : 0.02) ? worst.node : "gateway";
+}

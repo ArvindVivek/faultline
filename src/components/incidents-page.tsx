@@ -4,11 +4,10 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import type { IncidentView } from "@/core/types";
 import { useFaultline } from "@/lib/faultline-context";
-import { causeTitle, day, NODE_LABEL, phaseNow, symptom } from "@/lib/format";
+import { brokenNode, causeTitle, day, NODE_LABEL, phaseNow, symptom } from "@/lib/format";
 import { RunTrace } from "./charts";
 import { traceMax } from "./incident/experiment-grid";
 import { incidentStatus } from "./incident/check";
-import { brokenNode } from "./live/alarm";
 import { NODE_ICON } from "./live/service-map";
 import { PAGE, PageTop } from "./page-top";
 import { SampleTag } from "./sample-tag";
@@ -42,7 +41,7 @@ export function IncidentsPage() {
 }
 
 function Row({ view }: { view: IncidentView }) {
-  const node = brokenNode(view) ?? "gateway";
+  const node = brokenNode(view);
   const Icon = NODE_ICON[node];
   const cause = causeTitle(view);
   const run = view.runs.find((r) => r.spec.arm === "untouched")?.result;
