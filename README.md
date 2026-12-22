@@ -85,7 +85,7 @@ Everything above works with no keys. To turn on live AI for outages you build yo
 
 ## What it does not do yet
 
-The shop is small and it is mine, so these results say nothing yet about a large company's systems. A real team would need adapters for its telemetry, its deploy history and a staging build, and I have not built those. Experiments prove what caused the rebuilt outage, and the gradual rollout is what checks the repair on the live shop. If a failure depends on something nobody recorded, Faultline can't rebuild it, and it says so and hands over everything it ruled out.
+The shop is small and it is mine, so these results say nothing yet about a large company's systems. A real team would need adapters for its telemetry, its deploy history and a staging build, and I have not built those. Experiments prove what caused the rebuilt outage, and the gradual rollout is what checks the repair on the live shop. The app lets you combine two faults, and that is what I tested properly. In six quick runs with three faults at once it named the full cause in five, and in the sixth it left out a setting that only does harm while the bank is slow. If a failure depends on something nobody recorded, Faultline can't rebuild it, and it says so and hands over everything it ruled out.
 
 ## Credits
 
