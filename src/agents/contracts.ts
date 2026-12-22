@@ -59,4 +59,4 @@ export const MODELS: Record<AgentId, "claude-haiku-5-5" | "claude-opus-5-6"> = {
 };
 
 /** Agents are asked for less than this; the caps are enforced in code as well. */
-export const LIMITS = { lookups: 3, findings: 4, theories: 3, suspects: 2, tests: 2, inputChars: 14_000 };
+export const LIMITS = { lookups: 3, findings: 3, theories: 3, suspects: 2, tests: 2, inputChars: 14_000 };

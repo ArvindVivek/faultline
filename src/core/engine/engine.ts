@@ -90,6 +90,10 @@ export class Engine {
     if (!this.proven) {
       const theories = await this.theorize(await this.investigate());
       if (!(await rebuild)) return this.giveUp("The copies did not fail the way the live shop did, so no experiment could be trusted.");
+      // Every rival is tested, even once one is proven: clearing the innocent change matters too.
+      for (const t of theories) {
+        void this.runAll([...without(t.suspects), ...onItsOwn(t.suspects, this.facts.changes)]).catch(() => {});
+      }
       for (const t of theories) await this.evaluate(t, 1);
       if (!this.proven) await this.searchCombinations();
     }
@@ -274,11 +278,10 @@ export class Engine {
 
   /** Tests one theory. A theory that survives must also survive the Skeptic. */
   private async evaluate(t: Theory, round: number): Promise<void> {
-    if (this.proven) return;
     const key = `verdict:${t.id}`;
     const saved = this.d.journal.get("verdict", key);
     if (saved) {
-      if (saved.verdict.status === "proven") this.proven = { cause: saved.verdict.cause };
+      if (saved.verdict.status === "proven") this.proven ??= { cause: saved.verdict.cause };
       return;
     }
     if (t.suspects.length > 1 && t.from === "lead") {
@@ -292,7 +295,7 @@ export class Engine {
     }
     let e = await this.evidence(t.suspects);
     let v = decideCause(e);
-    if (v.status === "proven") {
+    if (v.status === "proven" && !this.proven) {
       e = { ...e, counter: await this.challenge(t) };
       v = decideCause(e);
     }
@@ -301,7 +304,7 @@ export class Engine {
 
   private async verdict(t: Theory, verdict: Verdict): Promise<void> {
     await this.d.journal.write({ type: "verdict", key: `verdict:${t.id}`, theoryId: t.id, verdict });
-    if (verdict.status === "proven") this.proven = { cause: verdict.cause };
+    if (verdict.status === "proven") this.proven ??= { cause: verdict.cause };
     await this.d.pace(500);
   }
 
