@@ -2,6 +2,8 @@
 
 import { Check, CircleHelp, X, type LucideIcon } from "lucide-react";
 import benchJson from "@/data/bench.json";
+import exam1Json from "@/data/exam-1.json";
+import exam2Json from "@/data/exam-2.json";
 import practiceJson from "@/data/practice.json";
 import type { BenchData, BenchRow, PracticeData, PracticeVersion } from "@/lib/client-types";
 import { useIsMock } from "@/lib/faultline-context";
@@ -10,6 +12,8 @@ import { MOCK_BENCH, MOCK_PRACTICE } from "@/lib/mock-client";
 import { cx, Empty, PageHead, Tag } from "./ui";
 
 const BENCH = benchJson as unknown as BenchData;
+const EXAM_1 = exam1Json as unknown as BenchData;
+const EXAM_2 = exam2Json as unknown as BenchData;
 const PRACTICE = practiceJson as unknown as PracticeData;
 
 type Result = BenchRow["results"][string];
@@ -35,6 +39,7 @@ export function PracticePage() {
         A drill is an outage where we already know the true cause, because we caused it. Drills show how often each method is right, and which advice makes the agents better.
       </PageHead>
       <BenchSection data={bench} />
+      <EarlierExams latest={bench} />
       <PracticeSection data={practice} />
     </>
   );
@@ -120,6 +125,42 @@ function BenchSection({ data }: { data: BenchData }) {
       <p className="border-t px-4 pt-3 text-xs text-ink-3 sm:px-6">
         {data.note} {date(data.generatedAt) && `Measured in ${date(data.generatedAt)}.`}
       </p>
+    </section>
+  );
+}
+
+/** Exams that exposed flaws. They stay public, because a fix made after seeing them cannot be graded on them. */
+const EARLIER: { data: BenchData; found: string }[] = [
+  { data: EXAM_1, found: "One of our extra tests could reject a true cause by luck, and a slow bank was measured as faster than it was." },
+  { data: EXAM_2, found: "Once, half of a two-part cause passed as proven, and the repair test stopped it. We also had no single repair for a bug and an outside failure together." },
+];
+
+function EarlierExams({ latest }: { latest: BenchData }) {
+  if (latest.rows.length === 0) return null;
+  const exams = [...EARLIER, { data: latest, found: "The table above. Written after those fixes and before they were graded." }];
+  const right = (d: BenchData, id: string) => d.rows.filter((r) => r.results[id] === "right").length;
+  return (
+    <section aria-labelledby="exams" className="border-b px-4 py-5 sm:px-6">
+      <h2 id="exams" className="text-base">
+        All three exams, including the ones we did worse on
+      </h2>
+      <p className="mt-0.5 max-w-[78ch] text-ink-2">
+        In a shop this small, one strong AI that reads everything is very good at naming the cause. It cannot show that it is right, and it has not tested a repair. Faultline does both, and says so when it cannot. Each time an exam exposed a flaw, we fixed it and wrote a new exam.
+      </p>
+      <ol className="mt-4 divide-y border-y">
+        {exams.map(({ data, found }, i) => (
+          <li key={i} className="grid gap-x-6 gap-y-1 py-3 sm:grid-cols-[80px_200px_1fr]">
+            <span className="font-medium">Exam {i + 1}</span>
+            <span className="text-ink-2">
+              Faultline {right(data, "faultline")} of {data.rows.length}
+              <span className="block">
+                One AI {right(data, "solo")} of {data.rows.length}
+              </span>
+            </span>
+            <span className="text-ink-2">{found}</span>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
