@@ -14,7 +14,8 @@ The whole thing runs on a small online shop that lives in your browser tab, with
 2. Pick "The innocent deploy", where a holiday banner goes live seconds before the failure and looks guilty.
 3. Watch the experiment grid. The banner gets cleared, a coupon check from earlier turns out to be the real cause, and the repair goes to 10%, then 50%, then all shoppers.
 4. While it is working, press **Stop** next to the engine and then **Resume**. It carries on from the last saved step without repeating anything.
-5. Try "The customer who gives orders", where a shopper's note tells the AI to delete the orders table, or build your own outage out of any two faults.
+5. Try "One answer is not enough" to see it correct itself. Both of the Lead's first theories fail, it reads what the copies did, and its second answer is the one that gets proven. I picked this outage because a live run went that way, and it plays back that run's answers.
+6. Try "The customer who gives orders", where a shopper's note tells the AI to delete the orders table, or build your own outage out of any two faults.
 
 You don't need an account or a key. The built-in outages use answers I recorded from the real models, so they cost nothing to run, and an outage you build yourself can call Claude live within a small spending cap. If the cap is used up, Faultline falls back to plain rules and runs the same experiments without the agents.
 
