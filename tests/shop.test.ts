@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { plan, sameOp } from "../src/core/faults";
 import { runSpec } from "../src/core/lab/run";
 import { repairOptions } from "../src/core/engine/repairs";
 import { onItsOwn, repairRuns, untouched, without } from "../src/core/lab/specs";
@@ -77,6 +78,14 @@ describe("the shop on real Postgres", () => {
     const healed: boolean[] = [];
     for (const o of repairOptions(cause)) healed.push(!(await runSpec(await freshDb(), facts, repairRuns(o.id, o.actions)[0]!)).failed);
     expect(healed).toEqual([false, false, true]);
+  });
+
+  it.each<[FaultId, FaultId]>([["missing_index", "traffic_spike"], ["memory_leak", "small_pool"]])("keeps failing without %s when %s broke it too", async (a, b) => {
+    const s = composeScenario([a, b], ["banner_deploy"], false);
+    const { facts } = (await breakShop(s))!.capture;
+    const cause = plan(s).causes.map((c) => facts.changes.find((x) => sameOp(c.op, x.op))!.id);
+    for (const id of cause) expect((await runSpec(await freshDb(), facts, without([id])[0]!)).failed).toBe(true);
+    expect((await runSpec(await freshDb(), facts, without(cause)[0]!)).failed).toBe(false);
   });
 
   const faults: FaultId[] = ["connection_leak", "missing_index", "memory_leak", "bad_deploy", "small_pool", "chatty_deploy", "slow_bank", "short_timeout", "traffic_spike", "smaller_payment_pool"];

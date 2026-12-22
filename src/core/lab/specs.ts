@@ -10,8 +10,9 @@ export const untouched = (): RunSpec[] =>
   RUNS.map((variant) => ({ id: `untouched:${variant}`, arm: "untouched", suspects: [], omit: [], variant }));
 
 /**
- * Runs as long as "put back" does. A copy that stopped earlier could look healthy only because a
- * second, slower failure had not shown yet, and the suspect would be blamed for both.
+ * Goes on after the recording, like every arm that can end healthy. A copy that stopped earlier
+ * could look healthy only because a second, slower failure had not shown yet, and the suspect
+ * would be blamed for both.
  */
 export const without = (suspects: string[]): RunSpec[] =>
   RUNS.map((variant) => ({ id: `fixed:${tag(suspects)}:${variant}`, arm: "fixed", suspects, omit: suspects, secondPass: {}, variant }));
@@ -43,6 +44,7 @@ export const onItsOwn = (suspects: string[], all: Change[]): RunSpec[] =>
     arm: "isolation",
     suspects,
     omit: all.map((c) => c.id).filter((id) => !suspects.includes(id)),
+    secondPass: {},
     variant,
   }));
 
@@ -70,7 +72,7 @@ export function counterTests(suspects: string[], all: Change[]): CounterTest[] {
     ...others.map((c) => ({
       id: `without_${c.id}`,
       label: `Keep the suspect, remove "${c.title}"`,
-      spec: { id: `counter:${tag(suspects)}:no-${c.id}`, arm: "counter" as const, suspects, omit: [c.id], variant: 0 },
+      spec: { id: `counter:${tag(suspects)}:no-${c.id}`, arm: "counter" as const, suspects, omit: [c.id], secondPass: {}, variant: 0 },
     })),
     ...(own ? [restartTest(suspects, own)] : []),
   ];

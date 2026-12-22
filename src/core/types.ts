@@ -202,9 +202,9 @@ export interface RunSpec {
   suspects: string[];
   /** Change ids left out of this copy's history. */
   omit: string[];
-  /** Applied at the start of the second pass over the tape. */
+  /** Keeps the copy running after the recording ends, with new shoppers, and makes these changes first. */
   secondPass?: { apply?: string[]; op?: ChangeOp[]; restart?: ServiceId[] };
-  /** For the "repair" arm: what is done to the failing copy at the start of the second pass. */
+  /** For the "repair" arm: what is done to the failing copy when the recording ends. */
   repair?: RepairAction[];
   /** 0 is the exact tape, 1 and 2 shift arrivals slightly, 100 and up are different shoppers. */
   variant: number;
@@ -214,8 +214,10 @@ export interface RunResult {
   spec: RunSpec;
   failed: boolean;
   fingerprint: Fingerprint | null;
-  /** Health in the last window of the first pass, when there are two. */
+  /** Health when the recording ended, if something was changed at that moment. */
   midFailed?: boolean;
+  /** Shop time of that change. */
+  changedAt?: number;
   /** One point per second of shop time, for the small charts. */
   series: { at: number; errorRate: number; p95: number }[];
   requests: number;
@@ -228,7 +230,7 @@ export interface Theory {
   suspects: string[];
   claim: string;
   prediction: string;
-  from: "lead" | "memory" | "rules" | "combination";
+  from: "lead" | "lead_revised" | "memory" | "rules" | "combination";
 }
 
 export type Verdict =
@@ -268,7 +270,7 @@ export interface Repair {
 
 // ---------------------------------------------------------------- agents
 
-export const AGENTS = ["traces", "data", "changes", "lead", "skeptic", "fixer"] as const;
+export const AGENTS = ["traces", "data", "changes", "lead", "lead_revised", "skeptic", "fixer"] as const;
 export type AgentId = (typeof AGENTS)[number];
 
 /** Where an answer came from. Always shown on screen. */
