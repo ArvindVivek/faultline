@@ -1,0 +1,49 @@
+{
+ "health": {
+  "from": 10000,
+  "to": 60000,
+  "failing": false,
+  "routes": [
+   {
+    "route": "browse",
+    "requests": 388,
+    "errorRate": 0,
+    "p95": 93,
+    "topError": null,
+    "failing": false
+   },
+   {
+    "route": "add_to_cart",
+    "requests": 185,
+    "errorRate": 0,
+    "p95": 8,
+    "topError": null,
+    "failing": false
+   },
+   {
+    "route": "checkout",
+    "requests": 142,
+    "errorRate": 0,
+    "p95": 239,
+    "topError": null,
+    "failing": false
+   }
+  ]
+ },
+ "nodes": {
+  "gateway": 3,
+  "cart": 5,
+  "inventory": 90,
+  "payments": 151,
+  "postgres": 5,
+  "bank": 141
+ },
+ "pages": {
+  "insert_cart_item": 3,
+  "items_in_category": 2,
+  "units_sold": 3,
+  "stock_for_items": 2,
+  "prices_for_items": 2,
+  "insert_order": 3
+ }
+}
