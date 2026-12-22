@@ -19,7 +19,7 @@ function path(points: Point[], x: (at: number) => number, max: number): string {
 }
 
 /** A line with no axes, for one glance. The number beside it carries the reading. */
-export function Sparkline({ points, max, tone, className }: { points: Point[]; max: number; tone: "ok" | "fail" | "slow"; className?: string }) {
+export function Sparkline({ points, max, tone, className }: { points: Point[]; max: number; tone: "ok" | "fail" | "past"; className?: string }) {
   const first = points[0];
   const last = points.at(-1);
   return (
@@ -32,7 +32,7 @@ export function Sparkline({ points, max, tone, className }: { points: Point[]; m
           strokeWidth="1.6"
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
-          className={tone === "ok" ? "stroke-ok" : tone === "fail" ? "stroke-fail" : "stroke-wait"}
+          className={tone === "ok" ? "stroke-ok" : tone === "fail" ? "stroke-fail" : "stroke-ink-3"}
         />
       )}
     </svg>

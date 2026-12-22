@@ -3,6 +3,7 @@
 import { ROUTES, type Health, type RouteId } from "@/core/types";
 import { useRouteHistory } from "@/lib/faultline-context";
 import { ERROR_LABEL, pct, ROUTE_LABEL, speed } from "@/lib/format";
+import { MAX_ERROR_RATE } from "@/core/shop/health";
 import { Sparkline } from "../charts";
 import { cx, Skeleton, StatusIcon } from "../ui";
 
@@ -34,7 +35,7 @@ export function RouteRows({ health, compact = false }: { health: Health | null; 
               {!compact && <div className="text-xs text-ink-3 max-sm:hidden">{WHAT[id]}</div>}
             </div>
             <div className="min-w-0 flex-1">
-              {r ? <Sparkline points={points} max={slowOnly ? SLOW_MS : 0.6} tone={r.failing ? "fail" : "ok"} className={cx("w-full", compact ? "h-5" : "h-7")} /> : <Skeleton className="h-3 w-full" />}
+              {r ? <Sparkline points={points} max={slowOnly ? SLOW_MS : 0.6} tone={r.failing ? "fail" : points.some((p) => p.v >= MAX_ERROR_RATE) ? "past" : "ok"} className={cx("w-full", compact ? "h-5" : "h-7")} /> : <Skeleton className="h-3 w-full" />}
             </div>
             {r && (
               <div className={cx("shrink-0 text-right", compact ? "w-[66px]" : "w-24 sm:w-60")}>
