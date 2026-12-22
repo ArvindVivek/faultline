@@ -72,6 +72,16 @@
    }
   ]
  },
+ "156832f2c22f606505f3d4e68caa0aac1f94727442a127b9a4e90a782897b9af": {
+  "order": [
+   "r1",
+   "r4",
+   "r2",
+   "r5",
+   "r3"
+  ],
+  "summary": "Reverting the payments poolSize cut undoes the proven cause directly, is low risk, and is quick to test."
+ },
  "15c9af50e58e25484dc15f48ce668873b30e1d4d7a1d450bea7f55f528719640": {
   "lookups": [
    {
@@ -457,6 +467,14 @@
     "tool": "logs",
     "target": "payments"
    }
+  ]
+ },
+ "6671586476078d22dfafc0cac81b33a3fb1c41788373a19c742e186b97feaef9": {
+  "summary": "Option r1 undoes the proven cause, the bankTimeoutMs change from 1500 to 250, and it is low risk, so it should be tried first.",
+  "order": [
+   "r1",
+   "r3",
+   "r2"
   ]
  },
  "67ab697ea1663492b7fb3bfc3e5cca64a2fd4e3f9b8a0141163ed4702ef8a911": {
