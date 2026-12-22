@@ -40,6 +40,7 @@ export const STEPS = {
   "changes.look": { agent: "changes", schema: LookupsOutput },
   "changes.report": { agent: "changes", schema: FindingsOutput },
   "lead.theories": { agent: "lead", schema: TheoriesOutput },
+  "lead.revise": { agent: "lead_revised", schema: TheoriesOutput },
   "skeptic.tests": { agent: "skeptic", schema: SkepticOutput },
   "fixer.order": { agent: "fixer", schema: FixerOutput },
 } as const satisfies Record<string, { agent: AgentId; schema: z.ZodType }>;
@@ -54,6 +55,7 @@ export const MODELS: Record<AgentId, "claude-haiku-5-5" | "claude-opus-5-6"> = {
   data: "claude-haiku-5-5",
   changes: "claude-haiku-5-5",
   lead: "claude-opus-5-6",
+  lead_revised: "claude-opus-5-6",
   skeptic: "claude-haiku-5-5",
   fixer: "claude-haiku-5-5",
 };

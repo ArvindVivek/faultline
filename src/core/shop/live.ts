@@ -205,6 +205,7 @@ export class LiveShop {
 
   /** Starts a repaired version next to the current one, or widens it. */
   async canary(key: string, actions: RepairAction[], changes: Change[], percent: number): Promise<void> {
+    if (this.applied.has(`${key}:promote`)) return; // everyone already has it
     this.world.openCanary(percent);
     await this.once(`${key}:prepare`, () => applyActions(this.world, actions, changes, "canary"));
   }

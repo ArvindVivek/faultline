@@ -37,6 +37,26 @@ describe("finding the cause", () => {
     expect(v.theories.map((t) => [t.suspects.join("+"), t.verdict?.status])).toEqual([["c1+c2", "ruled_out"], ["c1", "proven"]]);
   });
 
+  it("shows the Lead every result and tests its second idea", async () => {
+    let shown: unknown;
+    const v = await play({
+      ops: [LEAK, TIMEOUT, BANNER],
+      breaks: (p) => p.includes("c1") || p.includes("c2"),
+      ask: async (step, input) => {
+        if (step === "lead.theories") return { output: { summary: "s", theories: [theory("c1")] } as never, source: "recorded" };
+        if (step !== "lead.revise") return null;
+        shown = input;
+        return { output: { summary: "Two things broke.", theories: [theory("c1"), theory("c1", "c2")] } as never, source: "recorded" };
+      },
+    });
+    expect(shown).toMatchObject({ results: [{ suspects: ["c1"], withoutThem: "failed in 3 of 3: checkout BANK_TIMEOUT", onTheirOwn: "failed in 3 of 3: checkout BANK_TIMEOUT" }] });
+    // The idea that was already tested is not tested again.
+    expect(v.theories.map((t) => [t.from, t.suspects.join("+"), t.verdict?.status])).toEqual([
+      ["lead", "c1", "not_proven"],
+      ["lead_revised", "c1+c2", "proven"],
+    ]);
+  });
+
   it("asks for a person when the copies do not fail like the live shop", async () => {
     const v = await play({ breaks: () => false });
     expect(v.outcome).toBe("needs_person");
@@ -101,7 +121,7 @@ describe("repairing the live shop", () => {
     const { shop, did } = fakeShop();
     const memory = notes();
     await play({ shop, memory });
-    expect(did).toEqual(["canary 10", "canary 50", "promote"]);
+    expect(did).toEqual(["canary 10", "canary 50", "canary 50", "promote"]);
     expect(memory.items).toHaveLength(1);
   });
 
@@ -117,7 +137,7 @@ describe("repairing the live shop", () => {
   it("undoes a full rollout that does not bring the shop back", async () => {
     const { shop, did } = fakeShop({ fixed: false });
     await play({ shop });
-    expect(did).toEqual(["canary 10", "canary 50", "promote", "undo"]);
+    expect(did).toEqual(["canary 10", "canary 50", "canary 50", "promote", "undo"]);
   });
 
   it("skips a repair that does not heal the copy", async () => {
@@ -125,6 +145,14 @@ describe("repairing the live shop", () => {
     const { lab } = fakeLab((p) => p.includes("c1") && p.includes("c2"), heals);
     const v = await play({ ops: [BANK, TIMEOUT], lab });
     expect(v.repair?.title).toBe("Take orders now and charge cards later");
+  });
+
+  it("does not claim to have undone a database repair that did not help", async () => {
+    const { shop, did } = fakeShop({ fixed: false });
+    const v = await play({ ops: [INDEX, BANNER], shop });
+    expect(did).toEqual(["direct"]);
+    expect(v.outcome).toBe("needs_person");
+    expect(v.summary).toContain("is in place, but the live shop is still not healthy");
   });
 
   it("never changes the database without a person", async () => {
@@ -183,6 +211,18 @@ describe("resuming after a crash", () => {
       expect(await verifyChain(s.rows)).toMatchObject({ ok: true });
     }
     expect(total).toBeGreaterThan(50);
+  });
+
+  it("repairs a shop that a page reload has started again from the broken state", async () => {
+    const s = store();
+    const dying = { load: s.load, append: async (r: (typeof s.rows)[number]) => {
+      if (r.event.key === "rollout:100") throw new Error("reload");
+      await s.append(r);
+    } };
+    await play({ shop: fakeShop().shop }, dying as typeof s).catch(() => {});
+    const { shop, did } = fakeShop(); // knows nothing of the 10% and 50% steps
+    expect((await play({ shop }, s)).outcome).toBe("resolved");
+    expect(did).toEqual(["canary 50", "promote"]);
   });
 
   it("does nothing more once an incident is closed", async () => {

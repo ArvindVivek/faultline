@@ -32,7 +32,7 @@ export function toView(rows: JournalRow[]): IncidentView | null {
         break;
       case "agent_started":
         v.agents[e.agent] = { status: "running", answer: null };
-        v.phase = ({ lead: "theorize", skeptic: "challenge", fixer: "repair" } as Partial<Record<string, Phase>>)[e.agent] ?? v.phase;
+        v.phase = ({ lead: "theorize", lead_revised: "theorize", skeptic: "challenge", fixer: "repair" } as Partial<Record<string, Phase>>)[e.agent] ?? v.phase;
         break;
       case "agent_finished":
         v.agents[e.answer.agent] = { status: "done", answer: e.answer };

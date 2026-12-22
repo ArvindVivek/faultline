@@ -96,6 +96,7 @@ export class Engine {
         void this.runAll([...without(t.suspects), ...onItsOwn(t.suspects, this.facts.changes)]).catch(() => {});
       }
       for (const t of theories) await this.evaluate(t, 1);
+      if (!this.proven) for (const t of await this.thinkAgain(theories)) await this.evaluate(t, 2);
       if (!this.proven) await this.searchCombinations();
     }
     if (!this.proven) return this.giveUp("No cause could be proven. Everything that was ruled out is listed here.");
@@ -230,12 +231,51 @@ export class Engine {
     return theories;
   }
 
+  /** Nothing was proven, so the Lead sees what every copy did and gets one more try. */
+  private async thinkAgain(tested: Theory[]): Promise<Theory[]> {
+    const saved = this.d.journal.get("theories", "theories:2");
+    if (saved) return saved.theories;
+    let theories: Theory[] = [];
+    await this.agent("lead_revised", async (say) => {
+      const out = await say("lead.revise", {
+        symptom: symptom(this.facts.fingerprint),
+        changes: changeList(this.d.capture),
+        results: tested.map((t) => this.resultOf(t)),
+      });
+      const known = new Set(tested.map((t) => t.suspects.join()));
+      for (const [i, t] of (out?.theories ?? []).slice(0, LIMITS.theories - 1).entries()) {
+        const suspects = [...new Set(t.suspects)].slice(0, LIMITS.suspects).sort();
+        const blocked = allowSuspects(suspects, this.facts.changes);
+        if (blocked) await this.block(`theory:again:${i}`, blocked);
+        else if (!known.has(suspects.join())) {
+          known.add(suspects.join());
+          theories.push({ id: `r${theories.length + 1}`, suspects, claim: t.claim, prediction: t.prediction, from: "lead_revised" });
+        }
+      }
+      await this.d.journal.write({ type: "theories", key: "theories:2", round: 2, theories });
+      return { summary: out?.summary ?? "No AI answer was available, so code searches every combination.", findings: [], tools: [] };
+    });
+    return theories;
+  }
+
+  /** One tested theory in words an agent can use. */
+  private resultOf(t: Theory) {
+    const say = (arm: string) => {
+      const runs = this.d.journal.rows.flatMap((r) => (r.event.type === "run_finished" && r.event.result.spec.id.startsWith(`${arm}:${t.suspects.join("+")}:`) ? [r.event.result] : []));
+      const bad = runs.filter((r) => r.failed);
+      const how = bad[0]?.fingerprint;
+      if (runs.length === 0) return "not run";
+      return bad.length === 0 ? "healthy" : `failed in ${bad.length} of ${runs.length}${how ? `: ${how.route} ${how.error ?? "slow"}` : ""}`;
+    };
+    return { suspects: t.suspects, withoutThem: say("fixed"), onTheirOwn: say("isolation"), verdict: this.d.journal.get("verdict", `verdict:${t.id}`)?.verdict.reason ?? "not tested" };
+  }
+
   /** What to test when no AI is available: the most recent changes, one by one. */
   private newestFirst(): Theory[] {
     return [...this.facts.changes].reverse().slice(0, LIMITS.theories).map((c, i) => ({
       id: `t${i + 1}`,
       suspects: [c.id],
-      claim: `${c.title} happened shortly before the failure.`,
+      claim: `"${c.title}" is one of the newest changes.`,
       prediction: "A copy without it will be healthy.",
       from: "rules" as const,
     }));
@@ -353,37 +393,45 @@ export class Engine {
   }
 
   /**
-   * No single theory held. Code now asks two questions of every change: does removing it help,
-   * and does it break the shop alone? The answers show which changes only do harm together, or
-   * whether two separate things broke at once.
+   * No theory held. Code now asks two questions of every change: does removing it help, and does it
+   * break the shop alone? The answers show which changes only do harm together, or which broke
+   * separately. If that is still unclear, code starts from every change and leaves out one at a
+   * time while the rest still explains the failure.
    */
   private async searchCombinations(): Promise<void> {
-    const saved = this.d.journal.get("theories", "theories:2");
-    if (saved) return this.evaluate(saved.theories[0]!, 2);
+    const saved = this.d.journal.get("theories", "theories:3");
+    if (saved) return this.evaluate(saved.theories[0]!, 3);
     const all = this.facts.changes;
     const first = (specs: RunSpec[]) => this.runOne(specs[0]!);
     const answers = await Promise.all(
       all.map(async (c) => ({ id: c.id, helps: !(await first(without([c.id]))).failed, breaks: (await first(onItsOwn([c.id], all))).failed })),
     );
     const together = answers.filter((a) => a.helps && !a.breaks).map((a) => a.id);
-    const separate = answers.filter((a) => a.breaks && !a.helps).map((a) => a.id);
-    const alone = answers.filter((a) => a.helps && a.breaks).map((a) => a.id);
-    const suspects = alone.length === 1 ? alone : together.length > 1 ? together : separate.length > 1 ? separate : null;
-    if (!suspects) return;
+    const breakers = answers.filter((a) => a.breaks).map((a) => a.id);
+    let suspects = breakers.length > 0 ? breakers : together;
+    if (suspects.length < 2 && !answers.some((a) => a.helps && a.breaks)) {
+      suspects = all.map((c) => c.id);
+      for (const c of [...all].reverse()) {
+        const fewer = suspects.filter((id) => id !== c.id);
+        if (fewer.length > 0 && !(await first(without(fewer))).failed) suspects = fewer;
+      }
+    }
+    if (suspects.length === 0) return;
+    const separate = suspects.every((id) => breakers.includes(id));
     const theory: Theory = {
       id: "c1",
       suspects,
       claim:
-        suspects === alone
+        suspects.length === 1
           ? `${this.names(suspects)} causes this by itself. The agents had not suspected it.`
-          : suspects === together
-            ? `${this.names(suspects)}. Each is harmless alone. Together they cause this.`
-            : `${this.names(suspects)}. Each breaks the shop by itself, and both happened.`,
+          : separate
+            ? `${this.names(suspects)}. Each breaks the shop by itself, and both happened.`
+            : `${this.names(suspects)}. Together they cause this.`,
       prediction: "A copy without them will be healthy, and a copy with only them will fail.",
       from: "combination",
     };
-    await this.d.journal.write({ type: "theories", key: "theories:2", round: 2, theories: [theory] });
-    return this.evaluate(theory, 2);
+    await this.d.journal.write({ type: "theories", key: "theories:3", round: 3, theories: [theory] });
+    return this.evaluate(theory, 3);
   }
 
   private runAll(specs: RunSpec[]): Promise<RunResult[]> {
@@ -416,7 +464,13 @@ export class Engine {
     if (!repair) return this.giveUp("The cause is proven, but none of the known repairs fixed the copy.");
     if (!(await this.approved(repair))) return this.giveUp(`The cause is proven. The repair "${repair.title}" was declined, so a person needs to take over.`);
     const recovered = repair.gradual ? await this.rollOut(repair) : await this.applyAtOnce(repair);
-    if (!recovered) return this.giveUp("The repair did not help the live shop, so it was undone.");
+    if (!recovered) {
+      return this.giveUp(
+        repair.gradual
+          ? "The repair did not help the live shop, so it was undone."
+          : `"${repair.title}" is in place, but the live shop is still not healthy. A person needs to look at it.`,
+      );
+    }
 
     const { item, again } = await learn(this.d.memory, this.facts, causeIds, repair.title);
     await this.d.journal.write({
@@ -424,7 +478,7 @@ export class Engine {
       key: "learned",
       note: again ? `Seen ${item.timesSeen} times now. Next time this cause is tested first.` : "Saved to memory. Next time this cause is tested first.",
     });
-    await this.d.journal.write({ type: "closed", key: "closed", outcome: "resolved", summary: `${this.names(causeIds)} caused it. ${repair.title} fixed it.` });
+    await this.d.journal.write({ type: "closed", key: "closed", outcome: "resolved", summary: `${this.names(causeIds)} caused it. The repair that worked: ${repair.title}.` });
   }
 
   private async chooseRepair(cause: Change[]): Promise<Repair | null> {
@@ -483,8 +537,9 @@ export class Engine {
       const saved = journal.get("rollout_step", step);
       if (saved?.ok) continue;
       if (journal.has("rolled_back")) return false;
+      // Also before the last step: after a page reload the shop is a new one that never saw 10% or 50%.
+      await shop.canary(key, r.actions, this.facts.changes, percent === 100 ? 50 : percent);
       if (percent === 100) await shop.promote(key);
-      else await shop.canary(key, r.actions, this.facts.changes, percent);
 
       let seen = await shop.observe(LOOK_MS);
       let ok = percent === 100 ? !seen.all.failing : canaryIsBetter(seen.canary, seen.stable);

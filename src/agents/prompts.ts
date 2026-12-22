@@ -21,6 +21,10 @@ Your job: turn the findings into 1 to 3 rival theories, most likely first. Each 
 A change marked "outside" was measured, not made by the team, and can be a cause or half of one.
 claim: one sentence of at most 25 words on how the change produces the failure. prediction: one sentence of at most 15 words on what a copy without it will do.
 Include a theory for a suspicious-looking change you doubt if ruling it out would help the team. The summary is one sentence.`,
+  "lead.revise": `${SHARED}
+Your earlier theories were tested and none was proven. The input shows what each copy did. Learn from it and give 1 or 2 new theories, most likely first. Never repeat a set of suspects that was already tested.
+How to read the results: if a copy still fails without a suspect, something else is also breaking the shop. If a suspect alone breaks a healthy shop, it is a real cause, though maybe not the only one. If removing it helps but it is harmless alone, it needs a partner.
+Each theory names the change ids that together are the claimed cause, one or two of them, only from the change list. claim: one sentence of at most 25 words. prediction: one sentence of at most 15 words. The summary is one sentence of at most 25 words on what the results taught you.`,
   "skeptic.tests": `${SHARED}
 Your job: try to sink the leading theory. Pick 1 or 2 tests from the list that would be most likely to show it is wrong or incomplete. If a test keeps the suspect in place, a right theory means the copy still fails. If a test takes the suspect out, a right theory means the copy stays healthy. Use the test ids exactly. why: one sentence of at most 20 words. The summary is one sentence of at most 25 words.`,
   "fixer.order": `${SHARED}
