@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, CircleHelp, ShieldX, X, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, CircleHelp, ShieldX, X, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import benchJson from "@/data/bench.json";
 import exam1Json from "@/data/exam-1.json";
 import exam2Json from "@/data/exam-2.json";
@@ -8,12 +9,11 @@ import exam3Json from "@/data/exam-3.json";
 import practiceJson from "@/data/practice.json";
 import sweepJson from "@/data/sweep.json";
 import type { BenchData, BenchRow, PracticeData, PracticeVersion } from "@/lib/client-types";
-import { useIsMock } from "@/lib/faultline-context";
 import { plural } from "@/lib/format";
-import { MOCK_BENCH, MOCK_PRACTICE } from "@/lib/mock-client";
 import { Explained } from "./explained";
 import { SweepSection, type SweepData } from "./sweep";
-import { cx, Empty, PageHead, Tag } from "./ui";
+import { PAGE, PageTop } from "./page-top";
+import { cx, Tag } from "./ui";
 
 const BENCH = benchJson as unknown as BenchData;
 const EXAM_1 = exam1Json as unknown as BenchData;
@@ -37,20 +37,38 @@ function date(iso: string): string {
 }
 
 export function PracticePage() {
-  // Made-up rows only ever fill a gap while the mock is on, and the shell labels them.
-  const mock = useIsMock();
-  const bench = mock && BENCH.rows.length === 0 ? MOCK_BENCH : BENCH;
-  const practice = mock && PRACTICE.versions.length === 0 ? MOCK_PRACTICE : PRACTICE;
   return (
-    <>
-      <PageHead title="Practice">
-        A drill is an outage where we already know the true cause, because we caused it. Drills show how often each method is right, and which advice makes the agents better.
-      </PageHead>
+    <div className={PAGE}>
+      <PageTop title="Practice" line="We broke the shop on purpose, so we know every true cause. How often is each method right?" />
       <SweepSection data={SWEEP} measured={date(SWEEP.generatedAt) && `Measured in ${date(SWEEP.generatedAt)}.`} />
-      <BenchSection data={bench} />
-      <EarlierExams latest={bench} />
-      <PracticeSection data={practice} />
-    </>
+      <BenchSection data={BENCH} />
+      <Exams latest={BENCH} />
+      <PracticeSection data={PRACTICE} />
+    </div>
+  );
+}
+
+function Block({ id, title, line, children }: { id: string; title: string; line: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="mt-20">
+      <h2 id={id} className="font-display text-[28px] leading-tight tracking-tight">
+        {title}
+      </h2>
+      <p className="mt-1.5 max-w-[60ch] text-base text-ink-2">{line}</p>
+      <div className="mt-7">{children}</div>
+    </section>
+  );
+}
+
+function More({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group/more mt-4 rounded-2xl border bg-panel">
+      <summary className="flex min-h-12 list-none items-center justify-between px-5 font-medium text-ink-2 hover:text-ink">
+        {title}
+        <ChevronRight size={15} aria-hidden className="transition-transform duration-200 group-open/more:rotate-90" />
+      </summary>
+      <div className="border-t">{children}</div>
+    </details>
   );
 }
 
@@ -67,81 +85,78 @@ function Mark({ result }: { result: Result | undefined }) {
 
 function BenchSection({ data }: { data: BenchData }) {
   const { rows, methods } = data;
-  if (rows.length === 0)
-    return (
-      <section className="border-b">
-        <Empty title="Not measured yet">Each method will answer the same drills, and every answer will be listed here. No number is shown until it has been measured.</Empty>
-      </section>
-    );
   const count = (id: string, r: Result) => rows.filter((x) => x.results[id] === r).length;
   return (
-    <section aria-labelledby="bench" className="border-b py-5">
-      <div className="px-4 sm:px-6">
-        <h2 id="bench" className="text-base">
-          Who names the true cause?
-        </h2>
-        <p className="mt-0.5 max-w-[78ch] text-ink-2">
-          The same {rows.length} drills for every method. &ldquo;Right&rdquo; means it named exactly the true cause. &ldquo;Did not say&rdquo; means it declined to answer, which is safer than a wrong answer.
-        </p>
-      </div>
-      <dl className="mt-4 grid border-y sm:auto-cols-fr sm:grid-flow-col">
-        {methods.map((m, i) => (
-          <div key={m.id} className={cx("px-4 py-4 max-sm:border-b max-sm:last:border-b-0 sm:px-6", i > 0 && "sm:border-l")}>
-            <dt className="font-medium">{m.name}</dt>
-            <dd className="mt-1">
-              <span className="text-2xl font-semibold tracking-[-0.02em]">{count(m.id, "right")}</span>
-              <span className="text-ink-2"> of {rows.length} right</span>
-              <span className="mt-0.5 block text-xs text-ink-2">
-                {count(m.id, "wrong") + count(m.id, "wrong_proof")} wrong, {count(m.id, "unsure")} did not say
-                {count(m.id, "wrong_proof") > 0 && <span className="block">{count(m.id, "wrong_proof")} of the wrong ones passed as proven, then the repair test failed</span>}
+    <Block id="bench" title="Who names the true cause?" line={`The newest exam: the same ${rows.length} outages for every method. One dot is one outage.`}>
+      <ul className="space-y-2.5">
+        {methods.map((m) => {
+          const right = count(m.id, "right");
+          const ours = m.id === "faultline";
+          return (
+            <li key={m.id} className={cx("grid items-center gap-x-6 gap-y-3 rounded-2xl border bg-panel px-5 py-4 sm:grid-cols-[minmax(0,1fr)_auto_92px]", ours && "border-ember/50")}>
+              <span>
+                <span className="block text-lg font-medium">{m.name}</span>
+                <span className="text-ink-2">{m.what}</span>
               </span>
-              <span className="mt-1.5 block text-xs text-ink-3">{m.what}</span>
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {/* Phones stack each drill with its answers under it. The roles keep it a table for screen readers. */}
-      <div>
-        <table role="table" aria-label="Every drill and answer" className="w-full text-left max-sm:block">
-          <thead className="max-sm:sr-only">
-            <tr role="row" className="border-b text-xs text-ink-3">
-              <th scope="col" className="px-4 py-2 font-medium sm:px-6">
-                Drill and true cause
-              </th>
-              {methods.map((m) => (
-                <th key={m.id} scope="col" className="px-3 py-2 font-medium last:pr-6">
-                  {m.name}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="max-sm:block">
-            {rows.map((r) => (
-              <tr key={r.drillId} role="row" className="border-b last:border-b-0 max-sm:block max-sm:px-4 max-sm:py-3">
-                <th scope="row" role="rowheader" className="min-w-44 font-normal max-sm:mb-2 max-sm:block sm:px-6 sm:py-2.5">
-                  <span className="mr-2 font-medium">{r.title}</span>
-                  {r.combined && <Tag>Two causes</Tag>}
-                  <span className="block text-xs text-ink-2">
-                    <Explained text={r.truth.join(" + ")} />
-                  </span>
-                </th>
-                {methods.map((m) => (
-                  <td key={m.id} role="cell" className="text-xs max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-4 max-sm:py-1 sm:px-3 sm:py-2.5 sm:last:pr-6">
-                    <span aria-hidden className="text-ink-2 sm:hidden">
-                      {m.name}
-                    </span>
-                    <Mark result={r.results[m.id]} />
-                  </td>
+              <span aria-hidden className="flex gap-1.5">
+                {rows.map((r, i) => (
+                  <span key={r.drillId} className={cx("arrive size-3.5 rounded-full", i < right ? (ours ? "bg-ember" : "bg-ink-2") : "border-2 border-press")} style={{ animationDelay: `${i * 45}ms` }} />
                 ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="border-t px-4 pt-3 text-xs text-ink-3 sm:px-6">
-        {data.note} {date(data.generatedAt) && `Measured in ${date(data.generatedAt)}.`}
-      </p>
-    </section>
+              </span>
+              <span className="font-display text-2xl font-semibold sm:text-right">
+                {right} <span className="text-base font-normal text-ink-2">of {rows.length}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-4 max-w-[70ch] text-ink-2">One strong AI is good at naming a cause in a shop this small. It cannot show that it is right, and it never tried a repair. Faultline does both.</p>
+      <More title="Every outage and every answer">
+        <div className="py-2">
+      {/* Phones stack each drill with its answers under it. The roles keep it a table for screen readers. */}
+          <div>
+            <table role="table" aria-label="Every drill and answer" className="w-full text-left max-sm:block">
+              <thead className="max-sm:sr-only">
+                <tr role="row" className="border-b text-xs text-ink-3">
+                  <th scope="col" className="px-4 py-2 font-medium sm:px-6">
+                    Drill and true cause
+                  </th>
+                  {methods.map((m) => (
+                    <th key={m.id} scope="col" className="px-3 py-2 font-medium last:pr-6">
+                      {m.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="max-sm:block">
+                {rows.map((r) => (
+                  <tr key={r.drillId} role="row" className="border-b last:border-b-0 max-sm:block max-sm:px-4 max-sm:py-3">
+                    <th scope="row" role="rowheader" className="min-w-44 font-normal max-sm:mb-2 max-sm:block sm:px-6 sm:py-2.5">
+                      <span className="mr-2 font-medium">{r.title}</span>
+                      {r.combined && <Tag>Two causes</Tag>}
+                      <span className="block text-xs text-ink-2">
+                        <Explained text={r.truth.join(" + ")} />
+                      </span>
+                    </th>
+                    {methods.map((m) => (
+                      <td key={m.id} role="cell" className="text-xs max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-4 max-sm:py-1 sm:px-3 sm:py-2.5 sm:last:pr-6">
+                        <span aria-hidden className="text-ink-2 sm:hidden">
+                          {m.name}
+                        </span>
+                        <Mark result={r.results[m.id]} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="border-t px-4 pt-3 pb-2 text-xs text-ink-3 sm:px-6">
+            {data.note} {date(data.generatedAt) && `Measured in ${date(data.generatedAt)}.`}
+          </p>
+        </div>
+      </More>
+    </Block>
   );
 }
 
@@ -152,88 +167,65 @@ const EXAMS: { data: BenchData; found: string }[] = [
   { data: EXAM_3, found: "One second fault showed in only two of three copies, so nothing was claimed. A review then found half proofs outside the exams, and copies now run much longer." },
 ];
 const NEWEST = "The table above. Written after those fixes and before they were graded. It leans on outages with two causes, the kind just fixed, and its fault combinations are also in the 55 above.";
-const COUNT = ["No", "One", "Two", "Three", "Four"];
 
-function EarlierExams({ latest }: { latest: BenchData }) {
-  if (latest.rows.length === 0) return null;
-  // Until the newest exam is graded, the table above still holds the one before it.
-  const graded = EXAMS.every((e) => e.data.generatedAt !== latest.generatedAt);
-  const exams = graded ? [...EXAMS, { data: latest, found: NEWEST }] : EXAMS;
-  const count = (d: BenchData, id: string, r: Result) => d.rows.filter((x) => x.results[id] === r).length;
+function Exams({ latest }: { latest: BenchData }) {
+  const exams = [...EXAMS, { data: latest, found: NEWEST }];
+  const count = (d: BenchData, id: string) => d.rows.filter((x) => x.results[id] === "right").length;
   return (
-    <section aria-labelledby="exams" className="border-b px-4 py-5 sm:px-6">
-      <h2 id="exams" className="text-base">
-        All {(COUNT[exams.length] ?? String(exams.length)).toLowerCase()} exams, including the ones we did worse on
-      </h2>
-      <p className="mt-0.5 max-w-[78ch] text-ink-2">
-        In a shop this small, one strong AI that reads everything is very good at naming the cause. It cannot show that it is right, and it has not tested a repair. Faultline does both, and says so when it cannot. Each time an exam exposed a flaw, we fixed it and wrote a new exam.
-      </p>
-      <ol className="mt-4 divide-y border-y">
-        {exams.map(({ data, found }, i) => (
-          <li key={i} className="grid gap-x-6 gap-y-1 py-3 sm:grid-cols-[80px_200px_1fr]">
-            <span className="font-medium">Exam {i + 1}</span>
-            <span className="text-ink-2">
-              Faultline {count(data, "faultline", "right")} of {data.rows.length}
-              {count(data, "faultline", "wrong_proof") > 0 && <span className="block text-xs">{count(data, "faultline", "wrong_proof")} proved wrongly</span>}
-              <span className="block">
-                One AI {count(data, "solo", "right")} of {data.rows.length}
-              </span>
+    <Block id="exams" title="Every exam, also the bad ones" line="Each exam showed us a flaw. We fixed it and wrote a new one.">
+      <ol className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {exams.map(({ data }, i) => (
+          <li key={i} className="rounded-2xl border bg-panel p-5">
+            <span className="text-ink-2">Exam {i + 1}</span>
+            <span aria-hidden className="mt-4 flex h-28 items-end gap-3">
+              {(["faultline", "solo"] as const).map((id) => (
+                <span key={id} className={cx("w-9 rounded-t-md", id === "faultline" ? "bg-ember" : "bg-press")} style={{ height: `${(count(data, id) / data.rows.length) * 100}%` }} />
+              ))}
             </span>
-            <span className="text-ink-2">{found}</span>
+            <span className="mt-3 block">
+              <span className="font-medium text-ember">Faultline {count(data, "faultline")}</span>
+              <span className="block text-ink-2">One AI {count(data, "solo")}</span>
+              <span className="block text-ink-3">of {data.rows.length}</span>
+            </span>
           </li>
         ))}
       </ol>
-    </section>
+      <More title="What each exam taught us">
+        <ol className="divide-y">
+          {exams.map(({ data, found }, i) => (
+            <li key={i} className="px-5 py-3.5 text-ink-2">
+              <span className="font-medium text-ink">Exam {i + 1}.</span> {found}
+              {data.rows.some((r) => r.results.faultline === "wrong_proof") && " Faultline proved one cause wrongly in this one."}
+            </li>
+          ))}
+        </ol>
+      </More>
+    </Block>
   );
 }
 
 function PracticeSection({ data }: { data: PracticeData }) {
   const { versions, drills } = data;
-  if (versions.length === 0 && drills.length === 0)
-    return (
-      <section>
-        <Empty title="No practice yet">Practice invents new drills, tries one piece of advice at a time, and keeps it only if it fixes drills without breaking others.</Empty>
-      </section>
-    );
-  const good = drills.filter((d) => d.accepted).length;
   return (
-    <>
-      <section aria-labelledby="tree" className="border-b px-4 py-5 sm:px-6">
-        <h2 id="tree" className="text-base">
-          What practice taught the agents
-        </h2>
-        <p className="mt-0.5 max-w-[78ch] text-ink-2">
-          After failing drills, an AI writes one piece of advice for the Lead. The advice is kept only if it fixes drills and breaks none. {data.note}
+    <Block id="tree" title="Advice has to earn its place" line="After a miss, an AI writes one piece of advice for the Lead. It stays only if it fixes outages and breaks none.">
+      <Tree versions={versions} />
+      <More title={`The ${plural(drills.length, "outage")} it practiced on`}>
+        <p className="px-5 pt-4 text-ink-2">
+          {data.note} Outages with no single right answer were thrown away. These were checked with the shorter copies used before the fix above, so some would pass today.
         </p>
-        <Tree versions={versions} />
-        {date(data.generatedAt) && <p className="mt-3 text-xs text-ink-3">Measured in {date(data.generatedAt)}.</p>}
-      </section>
-      {drills.length > 0 && (
-        <section aria-labelledby="drills" className="px-4 py-5 sm:px-6">
-          <h2 id="drills" className="text-base">
-            Drills it invented
-          </h2>
-          <p className="mt-0.5 max-w-[78ch] text-ink-2">
-            {good} of {plural(drills.length, "invented drill")} could be used. The rest had no single right answer, so they were thrown away. These were checked with the shorter copies used before the fix above, so some would pass today.
-          </p>
-          <ul className="mt-4 divide-y border-y">
-            {drills.map((d) => (
-              <li key={d.id} className="grid gap-x-6 gap-y-0.5 py-2.5 md:grid-cols-[104px_minmax(0,1fr)_minmax(0,1.3fr)]">
-                <span className={cx("inline-flex items-center gap-1.5 self-start text-xs leading-5", d.accepted ? "font-medium text-ink" : "text-ink-3")}>
-                  {d.accepted ? <Check size={13} strokeWidth={3} aria-hidden /> : <X size={13} aria-hidden />}
-                  {d.accepted ? "Used" : "Thrown away"}
-                </span>
-                <span className="min-w-0">
-                  <span className={cx("font-medium", !d.accepted && "text-ink-2")}>{d.title}</span>
-                  {d.decoys.length > 0 && <span className="block text-xs text-ink-3">Misleading: {d.decoys.join(", ")}</span>}
-                </span>
-                <span className="text-xs text-ink-2">{d.why}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </>
+        <ul className="divide-y px-5 pb-2">
+          {drills.map((d) => (
+            <li key={d.id} className="flex items-start gap-3 py-3">
+              {d.accepted ? <Check size={15} strokeWidth={3} aria-label="Used" className="mt-0.5 shrink-0" /> : <X size={15} aria-label="Thrown away" className="mt-0.5 shrink-0 text-ink-3" />}
+              <span className={d.accepted ? undefined : "text-ink-3"}>
+                {d.title}
+                {!d.accepted && <span className="block">{d.why}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </More>
+    </Block>
   );
 }
 
@@ -269,8 +261,13 @@ function Tree({ versions }: { versions: PracticeVersion[] }) {
                 {v.parent !== null && `. Fixed ${v.fixed}, broke ${v.broke}`}
               </span>
             </div>
-            <p className={cx("mt-1 max-w-[82ch]", v.kept ? "text-ink" : "text-ink-2")}>{v.lesson}</p>
-            {v.parent !== null && <p className="mt-0.5 text-xs text-ink-3">{v.reason}</p>}
+            {v.parent !== null && <p className={cx("mt-1", v.kept ? "text-ink" : "text-ink-2")}>{v.reason}</p>}
+            {v.parent !== null && (
+              <details>
+                <summary className="tap inline-flex list-none items-center text-ink-3 underline decoration-ink-3 underline-offset-[3px] hover:text-ink">Read the advice</summary>
+                <p className="mt-1 max-w-[82ch] text-ink-2">{v.lesson}</p>
+              </details>
+            )}
           </div>
         </li>
       ))}

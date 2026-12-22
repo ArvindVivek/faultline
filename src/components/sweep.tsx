@@ -101,8 +101,8 @@ function Score({ when, data }: { when: When; data: SweepData }) {
     <div>
       <h3 className="text-sm font-medium text-ink-2">{WHEN[when]}</h3>
       <p className="mt-0.5">
-        <span className="text-2xl font-semibold tracking-[-0.02em]">{n.right}</span>
-        <span className="text-ink-2"> of {data.rows.length} fully proven</span>
+        <span className="font-display text-5xl font-semibold tracking-[-0.03em]">{n.right}</span>
+        <span className="text-base text-ink-2"> of {data.rows.length} fully proven</span>
       </p>
       <p className="text-xs text-ink-2">
         {n.half} incomplete or wrong, {n.none} not proven
@@ -123,14 +123,14 @@ export function SweepSection({ data, measured }: { data: SweepData; measured: st
     else console.error("sweep: no square for", row.title);
   }
   return (
-    <section aria-labelledby="sweep" className="border-b px-4 py-5 sm:px-6">
-      <h2 id="sweep" className="text-base">
+    <section aria-labelledby="sweep" className="mt-4">
+      <h2 id="sweep" className="font-display text-[28px] leading-tight tracking-tight">
         Every outage you can build
       </h2>
-      <p className="mt-0.5 max-w-[78ch] text-ink-2">
-        {FAULTS.length} faults, alone and in every pair. Each square is one outage, made of the fault in its row and the fault in its column. The last square of a row is that fault alone. The first run missed {data.before.half + data.before.none}. We fixed the flaw it exposed and ran all {data.rows.length} again.
+      <p className="mt-1.5 max-w-[60ch] text-base text-ink-2">
+        {FAULTS.length} faults, alone and in every pair. The first run missed {data.before.half + data.before.none}, so we fixed the flaw and ran all {data.rows.length} again.
       </p>
-      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink-2">
+      <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-ink-2">
         {(["right", "half", "none"] as const).map((r) => (
           <li key={r} className="flex items-center gap-2">
             <Mark result={r} className="w-3.5" /> {WORD[r]}
@@ -162,7 +162,7 @@ export function SweepSection({ data, measured }: { data: SweepData; measured: st
             <span className="font-medium text-ink">{picked.title}.</span> Before: {WORD[picked.before].toLowerCase()}. After: {WORD[picked.after].toLowerCase()}.
           </>
         ) : (
-          "Point at or tap a square to see which outage it is."
+          "Touch a square to see which outage it is. The last one in a row is that fault alone."
         )}
       </p>
       <details className="mt-1 text-xs">
