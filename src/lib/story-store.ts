@@ -54,6 +54,13 @@ export const storyStore = {
     if (next) set({ ...state, ...next });
     return next !== null;
   },
+  /** Shows the rest of this scene at once. False when it was all there already. */
+  finish(view: IncidentView): boolean {
+    const here = toScenes(view)[state.scene];
+    if (!here || state.beat >= lastReady(here)) return false;
+    set({ ...state, beat: lastReady(here) });
+    return true;
+  },
   /** Jumps to a scene. While paused, the whole scene is shown at once. */
   goTo(view: IncidentView, scene: number) {
     const target = toScenes(view)[scene];

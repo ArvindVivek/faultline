@@ -316,6 +316,14 @@ dialog::backdrop {
     transform: rotate(360deg);
   }
 }
+@keyframes fill {
+  from {
+    transform: scaleX(var(--from));
+  }
+  to {
+    transform: scaleX(var(--to));
+  }
+}
 @keyframes drain {
   from {
     transform: scaleX(0);
@@ -354,6 +362,11 @@ dialog::backdrop {
   transform-origin: left;
   animation: drain var(--long, 3s) linear backwards;
 }
+.fill {
+  transform-origin: left;
+  animation: fill var(--long, 3s) linear both;
+}
+.held .fill,
 .held .drain {
   animation-play-state: paused;
 }

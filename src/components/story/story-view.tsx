@@ -11,7 +11,7 @@ import { SceneView } from "./scenes";
 
 /** Tells one incident a scene at a time. The engine is long done; the reader sets the pace. */
 export function StoryView({ view, story, onEnd }: { view: IncidentView; story: StoryState; onEnd: () => void }) {
-  const { engine, resumeEngine, stopEngine, goAhead } = useFaultline();
+  const { engine, resumeEngine, goAhead } = useFaultline();
   const scenes = useMemo(() => toScenes(view), [view]);
   const at = Math.min(story.scene, scenes.length - 1);
   const scene = scenes[at]!;
@@ -27,6 +27,9 @@ export function StoryView({ view, story, onEnd }: { view: IncidentView; story: S
   const since = useRef({ key: "", at: 0 });
   const key = `${view.id}:${at}:${beat}`;
   const ms = scene.beats[beat]?.ms ?? 1000;
+  // One bar for the whole scene, not one for every beat.
+  const total = scene.beats.reduce((n, b) => n + b.ms, 0);
+  const done = scene.beats.slice(0, beat).reduce((n, b) => n + b.ms, 0);
   useEffect(() => {
     if (since.current.key !== key) since.current = { key, at: Date.now() };
     if (!playing || (!more && !over)) return;
@@ -42,15 +45,17 @@ export function StoryView({ view, story, onEnd }: { view: IncidentView; story: S
   }, [live, engine, goAhead]);
 
   const goTo = (n: number) => (n >= scenes.length ? closed && onEnd() : storyStore.goTo(view, Math.max(0, n)));
-  const keys = useRef({ goTo, at, playing });
+  // The first press shows the rest of the scene, so stepping by hand never skips a result.
+  const next = () => void (storyStore.finish(view) || goTo(at + 1));
+  const keys = useRef({ goTo, next, at, playing });
   useEffect(() => {
-    keys.current = { goTo, at, playing };
+    keys.current = { goTo, next, at, playing };
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
       const k = keys.current;
-      if (e.key === "ArrowRight") k.goTo(k.at + 1);
+      if (e.key === "ArrowRight") k.next();
       else if (e.key === "ArrowLeft") k.goTo(k.at - 1);
       else if (e.key === " " && !(e.target instanceof HTMLButtonElement)) {
         e.preventDefault();
@@ -97,7 +102,7 @@ export function StoryView({ view, story, onEnd }: { view: IncidentView; story: S
       )}
       <footer className="sticky bottom-[calc(56px+env(safe-area-inset-bottom))] z-10 border-t bg-canvas/95 backdrop-blur md:bottom-0">
         <div className="h-0.5 bg-line">
-          <div key={key} className={cx("h-full bg-accent", more || over ? "drain" : "working")} style={{ "--long": `${ms}ms` } as CSSProperties} />
+          <div key={key} className={cx("h-full bg-accent", more || over ? "fill" : "working")} style={{ "--long": `${ms}ms`, "--from": done / total, "--to": (done + ms) / total } as CSSProperties} />
         </div>
         <div className="flex h-16 items-center gap-2 px-3 sm:px-6">
           <Button size="lg" look="quiet" onClick={() => goTo(at - 1)} disabled={at === 0} aria-label="Back" className="px-3!">
@@ -107,17 +112,12 @@ export function StoryView({ view, story, onEnd }: { view: IncidentView; story: S
             {playing ? <Pause size={15} aria-hidden /> : <Play size={15} aria-hidden />}
             {playing ? "Pause" : "Play"}
           </Button>
-          <Button size="lg" look="quiet" onClick={() => goTo(at + 1)} disabled={lastOfLive} aria-label="Next" className="px-3!">
+          <Button size="lg" look="quiet" onClick={next} disabled={lastOfLive && !more} aria-label="Next" className="px-3!">
             <ChevronRight size={18} aria-hidden />
           </Button>
           <span role="status" className="min-w-0 flex-1 truncate px-2 text-ink-2 max-sm:invisible">
             {deciding ? "Waiting for you" : !more && !over && !stopped ? <span className="flex items-center gap-2"><StatusIcon status="running" /> The engine is working</span> : "Shown at reading speed"}
           </span>
-          {story.live && !closed && engine === "running" && (
-            <Button look="quiet" size="lg" onClick={stopEngine} title="Shuts the engine down in the middle of its work. It can carry on from the last saved step." className="max-lg:hidden">
-              Stop the engine
-            </Button>
-          )}
           {closed ? (
             <Button look="quiet" size="lg" onClick={onEnd}>
               Skip to report
