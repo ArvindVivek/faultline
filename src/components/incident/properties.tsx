@@ -10,7 +10,7 @@ import { ShopMap } from "./shop-map";
 import { lookingAt } from "./steps";
 
 /** Facts of the incident, in the same place while it runs and after. */
-export function Properties({ view, step = null, busy = false, stopped = false }: { view: IncidentView; step?: Scene | null; busy?: boolean; stopped?: boolean }) {
+export function Properties({ view, step = null, rows = view.rows.length, busy = false, stopped = false }: { view: IncidentView; rows?: number; step?: Scene | null; busy?: boolean; stopped?: boolean }) {
   const { facts } = view;
   const f = facts.fingerprint;
   const node = brokenNode(view);
@@ -35,7 +35,7 @@ export function Properties({ view, step = null, busy = false, stopped = false }:
         <Row name="Copies run"><span className="num">{view.runs.filter((r) => r.result).length}</span></Row>
         <Row name="Time to proof">{took === null ? (view.outcome === "open" || step ? "Not proven yet" : "Not proven") : `${duration(took)} of engine time`}</Row>
         <Row name="Answers">{sources.length ? sources.join(", ") : "None yet"}</Row>
-        <Row name="Record">{view.rows.length} journal entries</Row>
+        <Row name="Record">{rows} journal entries</Row>
       </dl>
     </aside>
   );

@@ -4,7 +4,7 @@ import { Check, ChevronLeft, ChevronRight, FastForward, Pause, Play } from "luci
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import type { IncidentView } from "@/core/types";
 import { useFaultline } from "@/lib/faultline-context";
-import { nextBeat, STORY_STEPS, toldSoFar, toScenes, type Scene } from "@/lib/story";
+import { nextBeat, STORY_STEPS, rowsTold, toldSoFar, toScenes, type Scene } from "@/lib/story";
 import { storyStore, type StoryState } from "@/lib/story-store";
 import { Button, cx, StatusIcon } from "../ui";
 import { Properties } from "./properties";
@@ -95,7 +95,7 @@ export function RunView({ view, story, onEnd }: { view: IncidentView; story: Sto
             <StepList view={view} scenes={scenes} at={at} beat={beat} activeRef={active} />
           </div>
         </div>
-        <div className="max-lg:hidden"><div className="sticky top-[93px]"><Properties view={told} step={scene} busy={playing && !over} stopped={stopped} /></div></div>
+        <div className="max-lg:hidden"><div className="sticky top-[93px]"><Properties view={told} step={scene} rows={rowsTold(view, at).length} busy={playing && !over} stopped={stopped} /></div></div>
       </div>
       {stopped && (
         <div role="status" className="arrive mx-auto mb-4 flex flex-wrap items-center gap-4 rounded-xl border border-wait-line bg-raised px-5 py-3">
