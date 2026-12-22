@@ -4,10 +4,9 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import type { IncidentView } from "@/core/types";
 import { counterExpectsFailure, counterHolds } from "@/core/verdict";
-import { RunTrace } from "../charts";
 import { Explained } from "../explained";
 import { cx, StatusText } from "../ui";
-import { traceMax } from "./experiment-grid";
+import { CopyTrace, traceMax } from "./experiment-grid";
 import { SourceTag } from "./investigators";
 import { counterName, RunDialog, type RunPick } from "./run-dialog";
 import { Later } from "./section";
@@ -46,7 +45,7 @@ export function Skeptic({ view }: { view: IncidentView }) {
                     <span className="block font-medium">{counterName(t.spec, view)}</span>
                     <span className="block text-xs text-ink-3">{counterExpectsFailure(t.spec) ? "should still fail" : "should be healthy"}</span>
                   </span>
-                  <span className={cx("hidden h-5 w-28 shrink-0 sm:block", !r && "working")}>{r && <RunTrace run={r} kind={view.facts.fingerprint.kind} max={max} className="size-full" />}</span>
+                  <span className={cx("hidden h-5 w-28 shrink-0 sm:block", !r && "working")}>{r && <CopyTrace run={r} view={view} className="size-full" />}</span>
                   <span className="w-24 shrink-0 text-xs">{r ? <StatusText status={r.failed ? "fail" : "ok"}>{r.failed ? "Still fails" : "Healthy"}</StatusText> : <StatusText status="running">Running</StatusText>}</span>
                 </button>
               </li>

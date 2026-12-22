@@ -2,8 +2,8 @@
 
 import { Check, CircleHelp, RefreshCw, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import type { ArmKind, IncidentView, TheoryView, Verdict } from "@/core/types";
-import { ARM_INFO, armOutcome, changeTitle, GRID_ARMS, runsFor, type ArmOutcome, type RunSlot } from "@/lib/format";
+import type { ArmKind, IncidentView, RunResult, TheoryView, Verdict } from "@/core/types";
+import { ARM_INFO, armOutcome, changeTitle, GRID_ARMS, runsFor, suspectTitle, type ArmOutcome, type RunSlot } from "@/lib/format";
 import { RunTrace } from "../charts";
 import { Explained } from "../explained";
 import { cx, Id, StatusIcon, Tag, type Status } from "../ui";
@@ -24,10 +24,16 @@ const WORDS: Record<ArmOutcome, { text: string; status: Status; color: string }>
 const expectText = (arm: Arm) => `Expect: ${ARM_INFO[arm].expect === "fail" ? "fails" : "healthy"}`;
 
 /** The top of every small chart in one incident, so heights can be compared between cells. */
-export function traceMax(view: IncidentView): number {
-  const slow = view.facts.fingerprint.kind === "slow";
+export function traceMax(view: IncidentView, kind = view.facts.fingerprint.kind): number {
+  const slow = kind === "slow";
   const values = view.runs.flatMap((r) => (r.result ? r.result.series.map((s) => (slow ? s.p95 : s.errorRate)) : []));
   return Math.max(slow ? 1300 : 0.35, ...values);
+}
+
+/** One copy as a line. A copy that failed another way than the live shop is drawn by what failed in it. */
+export function CopyTrace({ run, view, className }: { run: RunResult; view: IncidentView; className?: string }) {
+  const kind = run.fingerprint?.kind ?? view.facts.fingerprint.kind;
+  return <RunTrace run={run} kind={kind} max={traceMax(view, kind)} className={className} />;
 }
 
 /** Did the shop do what the theory said it would? Null while that is not known. */
@@ -54,13 +60,13 @@ export function VerdictStamp({ verdict }: { verdict: Verdict }) {
   );
 }
 
-function Traces({ runs, view, max }: { runs: RunSlot[]; view: IncidentView; max: number }) {
+function Traces({ runs, view }: { runs: RunSlot[]; view: IncidentView }) {
   const slots: (RunSlot | null)[] = runs.length ? runs : [null, null, null];
   return (
     <span className="mt-2 block space-y-1.5">
       {slots.map((r, i) => (
         <span key={r?.spec.id ?? i} className={cx("block h-[17px]", r && !r.result && "working")}>
-          {r?.result ? <RunTrace run={r.result} kind={view.facts.fingerprint.kind} max={max} className="enter h-full w-full" /> : <span className="block h-full border-b border-dashed border-line-strong" />}
+          {r?.result ? <CopyTrace run={r.result} view={view} className="enter h-full w-full" /> : <span className="block h-full border-b border-dashed border-line-strong" />}
         </span>
       ))}
     </span>
@@ -71,7 +77,6 @@ interface CellProps {
   arm: Arm;
   theory: TheoryView;
   view: IncidentView;
-  max: number;
   paused: boolean;
   onPick: (p: RunPick) => void;
   row?: string;
@@ -96,7 +101,7 @@ function Match({ ok }: { ok: boolean }) {
   );
 }
 
-function Cell({ arm, theory, view, max, paused, onPick, row, col, className }: CellProps) {
+function Cell({ arm, theory, view, paused, onPick, row, col, className }: CellProps) {
   const runs = runsFor(view, theory, arm);
   const outcome = armOutcome(runs);
   const skipped = skippedCell(arm, theory, runs, view);
@@ -124,7 +129,7 @@ function Cell({ arm, theory, view, max, paused, onPick, row, col, className }: C
         <StatusIcon status={outcome === "running" && paused ? "idle" : word.status} size={12} />
         {text}
       </span>
-      <Traces runs={runs} view={view} max={max} />
+      <Traces runs={runs} view={view} />
       <span className="mt-2 block h-4">{match !== null && <Match ok={match} />}</span>
       {SHARED[arm] && <span className="mt-1.5 block text-2xs text-ink-3">Same for every theory</span>}
     </button>
@@ -138,8 +143,9 @@ function TheoryHead({ theory, view }: { theory: TheoryView; view: IncidentView }
   return (
     <>
       <p className={cx("font-medium break-words", out && "text-ink-2")}>
-        <Explained text={theory.claim} />
+        {suspectTitle(view.facts.changes, theory.suspects)}
       </p>
+      <p className="mt-1.5 text-xs text-ink-2"><span className="text-ink-3">Theory before testing:</span> <Explained text={theory.claim} /></p>
       <ul className="mt-1.5 space-y-0.5">
         {theory.suspects.map((s) => (
           <li key={s} className="flex gap-1.5 text-xs text-ink-3">
@@ -228,14 +234,14 @@ export function ExperimentGrid({ view, paused = false }: { view: IncidentView; p
                 <TheoryHead theory={t} view={view} />
               </div>
               {GRID_ARMS.map((arm, i) =>
-                SHARED[arm] ? null : <Cell key={arm} arm={arm} theory={t} view={view} max={max} paused={paused} onPick={setPick} row={String(gridRow(r))} col={i + 2} />,
+                SHARED[arm] ? null : <Cell key={arm} arm={arm} theory={t} view={view} paused={paused} onPick={setPick} row={String(gridRow(r))} col={i + 2} />,
               )}
               <div data-verdict={t.id} className={cx("border-b border-l p-3", t.verdict?.status === "proven" && "bg-raised")} style={{ gridRow: gridRow(r), gridColumn: 7 }}>
                 <VerdictCell theory={t} paused={paused} started={started(t)} />
               </div>
             </div>
           ))}
-          {GRID_ARMS.map((arm, i) => (SHARED[arm] ? <Cell key={arm} arm={arm} theory={first} view={view} max={max} paused={paused} onPick={setPick} row={`2 / span ${cut}`} col={i + 2} className="justify-center bg-canvas" /> : null))}
+          {GRID_ARMS.map((arm, i) => (SHARED[arm] ? <Cell key={arm} arm={arm} theory={first} view={view} paused={paused} onPick={setPick} row={`2 / span ${cut}`} col={i + 2} className="justify-center bg-canvas" /> : null))}
           {again && (
             <div className="border-b" style={{ gridRow: cut + 2, gridColumn: "1 / -1" }}>
               <SecondLook view={view} />
@@ -260,7 +266,7 @@ export function ExperimentGrid({ view, paused = false }: { view: IncidentView; p
               <TheoryHead theory={t} view={view} />
             </div>
             {GRID_ARMS.map((arm) => (
-              <PhoneLine key={arm} arm={arm} theory={t} view={view} max={max} paused={paused} onPick={setPick} />
+              <PhoneLine key={arm} arm={arm} theory={t} view={view} paused={paused} onPick={setPick} />
             ))}
             <div data-verdict={t.id} className="border-t p-3.5">
               <VerdictCell theory={t} paused={paused} started={started(t)} />
@@ -288,7 +294,7 @@ function PhoneRow({ before, children }: { before: ReactNode; children: ReactNode
   );
 }
 
-function PhoneLine({ arm, theory, view, max, paused, onPick }: CellProps) {
+function PhoneLine({ arm, theory, view, paused, onPick }: CellProps) {
   const runs = runsFor(view, theory, arm);
   const outcome = armOutcome(runs);
   const match = asPredicted(arm, runs);
@@ -308,7 +314,7 @@ function PhoneLine({ arm, theory, view, max, paused, onPick }: CellProps) {
       <span className="flex h-6 min-w-0 flex-1 gap-1.5">
         {runs.map((r) => (
           <span key={r.spec.id} className={cx("block h-full min-w-0 flex-1", !r.result && "working")}>
-            {r.result && <RunTrace run={r.result} kind={view.facts.fingerprint.kind} max={max} className="size-full" />}
+            {r.result && <CopyTrace run={r.result} view={view} className="size-full" />}
           </span>
         ))}
       </span>
