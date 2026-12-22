@@ -13,6 +13,9 @@ const post = (m: FromEngine) => self.postMessage(m);
 let decide: (a: "approve" | "decline") => void = () => {};
 const decision = new Promise<"approve" | "decline">((r) => (decide = r));
 
+let goAhead: () => void = () => {};
+const reached = new Promise<void>((r) => (goAhead = r));
+
 /** Asks over a port and waits for the reply with the same id. */
 function caller<Call extends { id: number }, Reply extends { id: number; error?: string }>(port: MessagePort) {
   let last = 0;
@@ -34,10 +37,11 @@ function caller<Call extends { id: number }, Reply extends { id: number; error?:
 function remoteShop(port: MessagePort): ShopPort {
   const call = caller<ShopCall, ShopReply>(port) as (c: Record<string, unknown>) => Promise<ShopReply>;
   return {
-    canary: async (key, actions, changes, percent) => void (await call({ do: "canary", key, actions, changes, percent })),
+    // The engine is far ahead of the reader, so the live shop heals only when the story gets there.
+    canary: async (key, actions, changes, percent) => void (await reached, await call({ do: "canary", key, actions, changes, percent })),
     promote: async (key) => void (await call({ do: "promote", key })),
     undo: async (key) => void (await call({ do: "undo", key })),
-    direct: async (key, actions, changes) => void (await call({ do: "direct", key, actions, changes })),
+    direct: async (key, actions, changes) => void (await reached, await call({ do: "direct", key, actions, changes })),
     observe: async (ms) => (await call({ do: "observe", ms })).health as { canary: Health; stable: Health; all: Health },
   };
 }
@@ -59,6 +63,7 @@ const recordings = recorded(async () => (await (await fetch("/recordings.json"))
 self.onmessage = async (e: MessageEvent<ToEngine>) => {
   const m = e.data;
   if (m.type === "decision") return decide(m.answer);
+  if (m.type === "go_ahead") return goAhead();
   try {
     const capture = await loadCapture(m.incidentId);
     if (!capture) throw new Error(`no capture saved for ${m.incidentId}`);

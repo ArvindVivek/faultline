@@ -35,7 +35,9 @@ export type FromLab = { type: "ready" } | { type: "done"; id: number; result: Ru
 
 export type ToEngine =
   | { type: "start"; incidentId: string; shop: MessagePort; lab: MessagePort }
-  | { type: "decision"; answer: "approve" | "decline" };
+  | { type: "decision"; answer: "approve" | "decline" }
+  /** The visitor has reached the rollout. Until then the live shop is not touched. */
+  | { type: "go_ahead" };
 export type FromEngine = { type: "row"; row: JournalRow } | { type: "finished" } | { type: "error"; message: string };
 
 export type LabCall = { id: number; facts: IncidentFacts; spec: RunSpec };
