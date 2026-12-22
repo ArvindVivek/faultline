@@ -1,14 +1,15 @@
 "use client";
 
 import { createContext, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
-import type { LiveTick, RouteId } from "@/core/types";
+import type { IncidentView, LiveTick, RouteId } from "@/core/types";
 import type { FaultlineClient } from "./client-types";
-import { createMockStore } from "./mock-client";
 import { createRealStore } from "./real-client";
+import { toldSoFar } from "./story";
+import { storyStore, type StoryState } from "./story-store";
 
 /**
  * A client is a plain store: one immutable FaultlineClient at a time, plus a way to hear about
- * the next one. The real client and the mock are both this shape.
+ * the next one.
  */
 export interface ClientStore {
   getSnapshot(): FaultlineClient;
@@ -41,7 +42,8 @@ const BOOTING: FaultlineClient = {
   resumeEngine: nothing,
   recheck: () => Promise.reject(new Error("not ready")),
   verify: () => Promise.reject(new Error("not ready")),
-  clearAll: () => Promise.resolve(),
+  goAhead: nothing,
+  reset: () => Promise.resolve(),
 };
 
 interface Shared {
@@ -78,39 +80,41 @@ function withHistory(store: ClientStore): SharedStore {
   };
 }
 
-/** True when the address asks for the mock, or the build was made for it. */
-function wantsMock(): boolean {
-  return process.env.NEXT_PUBLIC_MOCK === "1" || new URLSearchParams(window.location.search).get("mock") === "1";
-}
-
-function pickStore(mock: boolean): ClientStore {
-  return mock ? createMockStore(window.location.search) : createRealStore();
-}
-
 const SERVER: Shared = { client: BOOTING, history: [] };
 const NO_STORE: SharedStore = { getSnapshot: () => SERVER, subscribe: () => nothing };
 
 // One store for the whole visit, so moving between pages never restarts the shop.
-let browserStore: { store: SharedStore; mock: boolean } | null = null;
-function getBrowserStore() {
-  if (typeof window === "undefined") return { store: NO_STORE, mock: false };
-  if (!browserStore) {
-    const mock = wantsMock();
-    browserStore = { store: withHistory(pickStore(mock)), mock };
-  }
-  return browserStore;
+let browserStore: SharedStore | null = null;
+function getBrowserStore(): SharedStore {
+  if (typeof window === "undefined") return NO_STORE;
+  return (browserStore ??= withHistory(createRealStore()));
 }
 
 interface ContextValue extends Shared {
-  mock: boolean;
+  /** Every incident in full, for the page that tells its story. */
+  full: IncidentView[];
+  story: StoryState;
 }
 const Context = createContext<ContextValue | null>(null);
+const NO_STORY: StoryState = { id: null, scene: 0, beat: 0, playing: false, live: false };
 
-export default function FaultlineProvider({ client, children }: { client?: ClientStore; children: ReactNode }) {
-  const picked = useMemo(() => (client ? { store: withHistory(client), mock: false } : getBrowserStore()), [client]);
-  const shared = useSyncExternalStore(picked.store.subscribe, picked.store.getSnapshot, () => SERVER);
-  const mock = picked.mock && shared !== SERVER;
-  const value = useMemo(() => ({ ...shared, mock }), [shared, mock]);
+/** While a live story is being told, every other page knows only what the story has shown. */
+function told(client: FaultlineClient, story: StoryState): FaultlineClient {
+  if (!story.live) return client;
+  const incidents = client.incidents.map((v) => (v.id === story.id ? toldSoFar(v, story.scene) : v));
+  return { ...client, incidents, active: incidents.find((v) => v.outcome === "open") ?? null };
+}
+
+export default function FaultlineProvider({ children }: { children: ReactNode }) {
+  const store = useMemo(() => getBrowserStore(), []);
+  const shared = useSyncExternalStore(store.subscribe, store.getSnapshot, () => SERVER);
+  const story = useSyncExternalStore(storyStore.subscribe, storyStore.get, () => NO_STORY);
+  const incidents = shared.client.incidents;
+  const cut = useMemo(() => told({ ...BOOTING, incidents }, story), [incidents, story]);
+  const value = useMemo(() => {
+    const client = story.live ? { ...shared.client, incidents: cut.incidents, active: cut.active } : shared.client;
+    return { client, history: shared.history, full: shared.client.incidents, story };
+  }, [shared, story, cut]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
@@ -128,7 +132,7 @@ export function useRouteHistory(): RoutePoint[] {
   return useShared().history;
 }
 
-/** The mock is playing, so nothing on screen is real. The shell says so. */
-export function useIsMock(): boolean {
-  return useShared().mock;
+export function useStory(): { story: StoryState; full: IncidentView[] } {
+  const { story, full } = useShared();
+  return { story, full };
 }
