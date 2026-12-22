@@ -3,7 +3,7 @@
 import { Info, X, Zap } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import type { Change, LiveTick } from "@/core/types";
+import type { Change, LiveRequest, LiveTick } from "@/core/types";
 import { useFaultline, useStory } from "@/lib/faultline-context";
 import { brokenNode, changeKind, ERROR_LABEL, NODE_LABEL, ROUTE_LABEL, shopSentence, shopTime, speed } from "@/lib/format";
 import { Explained } from "../explained";
@@ -13,6 +13,7 @@ import { Button, buttonClass, cx, Id, Kbd, Skeleton, StatusIcon, Tag } from "../
 import { RouteRows } from "./route-rows";
 import { Alarm } from "./alarm";
 import { ServiceMap } from "./service-map";
+import { Telemetry } from "./telemetry";
 
 /** News from the engine that is not an incident. It leaves when closed, or when the next outage starts. */
 function Notice({ text }: { text: string }) {
@@ -33,6 +34,7 @@ export function LivePage() {
   const { tick, breaking, status, statusNote, active } = useFaultline();
   const { openBreak } = useShell();
   const { story, full } = useStory();
+  const [picked, setPicked] = useState<LiveRequest | null>(null);
   // The alarm is news until its investigation has been opened.
   const fresh = active && story.id !== active.id ? (full.find((v) => v.id === active.id) ?? null) : null;
   return (
@@ -88,10 +90,11 @@ export function LivePage() {
           <section aria-label="What shoppers can do">
             <RouteRows health={tick?.health ?? null} />
           </section>
+          <Telemetry tick={tick} picked={picked} onClear={() => setPicked(null)} />
         </div>
         <div className="grid min-w-0 content-start border-t md:max-xl:grid-cols-2 xl:border-t-0">
           <Changes changes={tick?.changes ?? null} />
-          <Requests tick={tick} />
+          <Requests tick={tick} picked={picked?.id ?? null} onPick={setPicked} />
         </div>
       </div>
     </>
@@ -136,7 +139,7 @@ function Changes({ changes }: { changes: Change[] | null }) {
   );
 }
 
-function Requests({ tick }: { tick: LiveTick | null }) {
+function Requests({ tick, picked, onPick }: { tick: LiveTick | null; picked: number | null; onPick: (r: LiveRequest) => void }) {
   return (
     <section>
       <SideHead title="Recent requests" note={tick ? "Live" : undefined} />
@@ -147,12 +150,14 @@ function Requests({ tick }: { tick: LiveTick | null }) {
               <Skeleton className="h-3 w-full" />
             </li>
           ))}
-        {tick?.recent.slice(0, 12).map((r) => (
-          <li key={r.id} className="flex h-7 items-center gap-2.5 px-4 text-xs sm:px-6 xl:px-4">
+        {tick?.recent.slice(-12).reverse().map((r) => (
+          <li key={r.id}>
+            <button type="button" aria-pressed={picked === r.id} title="Show this request step by step" onClick={() => onPick(r)} className={cx("tap flex h-7 w-full items-center gap-2.5 px-4 text-left text-xs hover:bg-hover sm:px-6 xl:px-4", picked === r.id && "bg-hover")}>
             <StatusIcon status={r.ok ? "ok" : "fail"} size={12} />
             <span className="w-[74px] shrink-0">{ROUTE_LABEL[r.route]}</span>
             <span className={cx("min-w-0 flex-1 truncate", r.ok ? "text-ink-3" : "text-fail")}>{r.error ? ERROR_LABEL[r.error] : r.ok ? "Done" : "Failed"}</span>
             <span className="num shrink-0 text-ink-2">{speed(r.ms)}</span>
+            </button>
           </li>
         ))}
       </ol>

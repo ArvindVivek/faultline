@@ -28,19 +28,16 @@ export function Alarm({ view }: { view: IncidentView }) {
   }, [stay, router, href, view.id]);
   return (
     <section role="alert" className="arrive relative overflow-hidden border-b border-fail-line bg-[linear-gradient(90deg,color-mix(in_oklab,var(--fail)_17%,var(--canvas)),var(--canvas)_75%)]">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-4 px-4 py-5 sm:px-6">
-        <span className="relative flex size-14 shrink-0 items-center justify-center">
-          <span aria-hidden className="ring absolute inset-1 rounded-full border-2 border-fail" />
-          <span className="flex size-12 items-center justify-center rounded-full bg-fail text-canvas">
-            <Siren size={23} aria-hidden />
-          </span>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-4 px-4 py-4 sm:px-6">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-fail text-canvas">
+          <Siren size={18} aria-hidden />
         </span>
         <div className="min-w-0 flex-1 basis-60">
-          <h1 className="font-display text-[26px] leading-tight font-semibold tracking-tight sm:text-3xl">
+          <h1 className="text-xl">
             {ROUTE_LABEL[f.route]} is {f.kind === "slow" ? "far too slow" : "failing"}
           </h1>
-          <p className="mt-0.5 text-base text-ink-2">
-            {f.kind === "slow" ? `It takes ${speed(f.p95)}.` : `${pct(f.errorRate)} of tries fail.`} {`It shows at ${NODE_LABEL[node]}.`}
+          <p className="mt-0.5 text-sm text-ink-2">
+            {f.kind === "slow" ? `It takes ${speed(f.p95)}.` : `${pct(f.errorRate)} of tries fail${f.error ? ` with ${f.error}` : ""}.`} {`It shows at ${NODE_LABEL[node]}.`}
           </p>
         </div>
         <span className="flex gap-2">
@@ -61,7 +58,7 @@ export function Alarm({ view }: { view: IncidentView }) {
           </Button>
         </span>
       </div>
-      {!stay && <span aria-hidden className="drain absolute inset-x-0 bottom-0 h-[3px] bg-fail" style={{ "--long": `${LOOK_MS}ms` } as CSSProperties} />}
+      {!stay && <span aria-hidden className="drain absolute inset-x-0 bottom-0 h-0.5 bg-fail" style={{ "--long": `${LOOK_MS}ms` } as CSSProperties} />}
     </section>
   );
 }
