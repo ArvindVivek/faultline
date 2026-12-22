@@ -3,7 +3,8 @@
 /*
  * Every color, size and speed the screens use. Status colors (fail, ok, wait) mean the state of
  * the shop or the engine and nothing else. A verdict is never green or red: it uses ink, so
- * "ruled out" cannot be mistaken for "healthy".
+ * "ruled out" cannot be mistaken for "healthy". Code differences are the one exception: added
+ * and removed lines are green and red there, because every engineer reads them that way.
  */
 :root {
   --canvas: #0a0b0d;
@@ -63,7 +64,7 @@
   --color-wait-line: var(--wait-line);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-bricolage), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, "SF Mono", Menlo, monospace;
 
   --text-2xs: 11px;
@@ -354,4 +355,27 @@ dialog::backdrop {
 .held .fill,
 .held .drain {
   animation-play-state: paused;
+}
+
+/* Evidence appears in reading order: rows one after the other, bars from where they start. */
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+.line-in {
+  animation: fade 260ms var(--ease) backwards;
+}
+.grow-x {
+  transform-origin: left;
+  animation: grow-x 420ms var(--ease) backwards;
+}
+.grow-y {
+  transform-origin: bottom;
+  animation: grow-y 360ms var(--ease) backwards;
 }
