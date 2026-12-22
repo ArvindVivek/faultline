@@ -50,7 +50,8 @@ hide it.
 
 A running system cannot be copied halfway through a failure. Faultline rebuilds it from three things: the healthy
 database snapshot, every change with its time, and the recorded traffic. The rebuilt copy has to fail like the live
-shop (same page, same kind of error, similar size) before any experiment on it counts.
+shop before any experiment on it counts: all three untouched copies have to fail, and at least one has to match the
+page, the kind of failure and the share of requests failing.
 
 Traffic spikes and a slow bank never appear in a change log, because nobody deployed them. `shop/conditions.ts`
 measures them from telemetry and adds them as suspects marked "outside".
@@ -95,7 +96,8 @@ theory then has to pass every test above.
 | Saboteur, Coach (offline) | Claude Opus 5.6 | Invent practice outages, and write advice from what went wrong |
 
 An incident takes nine short calls, or ten when the Lead needs a second look. Agents return ids and short text in a fixed shape, never commands. The
-gate (`engine/gate.ts`) stops any tool, change, test or evidence id that does not exist.
+engine drops anything that does not exist. An invented tool, change or test is stopped and shown, and an invented
+evidence or repair id is left out.
 
 **With no AI at all, Faultline still works.** It tests the newest changes first and then combinations, and that alone
 proved the exact cause in all 55 outages of the sweep. The agents choose what to test first and explain what happened.
@@ -116,7 +118,8 @@ Each step is one row holding a SHA-256 hash of itself and the row before it. One
 
 - **Resume.** Kill the engine and a new one skips every finished step. A test crashes it after every single row and
   checks that the result is the same and nothing runs twice.
-- **Repair without repeating.** Every action on the live shop has a key, so a resumed engine cannot apply it twice.
+- **Repair without repeating.** Every action on the live shop has a key, so a resumed engine cannot apply it twice to the same shop. After a page
+  reload the shop is rebuilt broken, and the repair is applied to that one.
 - **Replay.** The proof can be run again with no AI, and the results compared.
 - **Tamper evidence.** An edited, missing or reordered row breaks the chain. This shows edits by anyone who does not
   also rewrite every later row. It is not a signature.

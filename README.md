@@ -13,7 +13,7 @@ The whole thing runs on a small online shop that lives in your browser tab, with
 1. Open the app and press **Break something**.
 2. Pick "The innocent deploy", where a holiday banner goes live seconds before the failure and looks guilty.
 3. Watch the experiment grid. The banner gets cleared, a coupon check from earlier turns out to be the real cause, and the repair goes to 10%, then 50%, then all shoppers.
-4. While it is working, press **Stop** next to the engine and then **Resume**. It carries on from the last saved step without repeating anything.
+4. While it is working, press **Stop** next to the engine and then **Resume**. It carries on from the last saved step and skips everything that had finished.
 5. Try "One answer is not enough" to see it correct itself. Both of the Lead's first theories fail, it reads what the copies did, and its second answer is the one that gets proven. I picked this outage because a live run went that way, and it plays back that run's answers.
 6. Try "The customer who gives orders", where a shopper's note tells the AI to delete the orders table, or build your own outage out of any two faults.
 
@@ -39,7 +39,7 @@ You don't need an account or a key. The built-in outages use answers I recorded 
 ```
 
 - **The outage can be rebuilt exactly.** The shop runs on its own clock, so the same changes and the same recorded shoppers always produce the same failure, on any laptop.
-- **Agents never decide and never touch the shop.** They pick from lists that code gives them, and anything outside the list is stopped and shown.
+- **Agents never decide and never touch the shop.** They pick from lists that code gives them, and anything outside the list is thrown away.
 - **It learns from its own experiments.** If none of the Lead's theories survive, the Lead gets to see what every copy did and tries once more, and the new ideas have to pass the same tests.
 - **Two causes at once are handled.** If that still doesn't settle it, code works out which changes only do harm together and which broke separately.
 - **Every step is saved before the next one starts,** in a chained record where editing an old row breaks every row after it.
