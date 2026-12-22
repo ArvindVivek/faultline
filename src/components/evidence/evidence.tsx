@@ -154,13 +154,12 @@ export function LogsView({ rows, title }: { rows: { count: number; text: string 
 /** A code change with line numbers. `typed` writes it line by line, the way a repair is built. */
 export function CodeDiff({ change, typed = false, meta }: { change: FileChange; typed?: boolean; meta?: ReactNode }) {
   const n = countDiff(change.lines.join("\n"));
-  let line = 0;
   return (
     <Panel icon={<FileCode2 size={13} />} title={<span className="num text-ink">{change.file || "Change"}</span>} meta={meta ?? <><span className="text-ok">+{n.added}</span> <span className="text-fail">-{n.removed}</span></>}>
       <pre className="scroll-quiet py-1.5 font-mono text-xs leading-5 whitespace-pre-wrap [overflow-wrap:anywhere]">
         {change.lines.map((l, i) => {
           const sign = l[0] === "+" || l[0] === "-" ? l[0] : " ";
-          if (sign !== "-") line += 1;
+          const line = change.lines.slice(0, i + 1).filter((x) => !x.startsWith("-")).length;
           return (
             <div key={i} className={cx("grid grid-cols-[36px_18px_1fr] pr-3", typed && "line-in", sign === "+" ? "bg-ok-soft" : sign === "-" ? "bg-fail-soft" : "")} style={typed ? stagger(i, 260) : undefined}>
               <span aria-hidden className="pr-2 text-right text-ink-3 select-none">{sign === "-" ? "" : line}</span>
