@@ -30,7 +30,11 @@ Read `docs/ARCHITECTURE.md` first. Rule of the project: agents suggest, experime
 - **Exams are never used for practice.** If a fix comes from an exam result, write a new exam before grading the fix.
 - **The story reads rows that may be far ahead of it.** The engine is usually done while the reader is at the alarm, so
   a check in `toScenes` must ask about its own round or scene, never about the whole incident. Once this hid a second round.
-- **`story/parts.tsx` is used by server pages.** Import `cx` from `classes.ts` there, not from `ui.tsx`.
+- **`evidence/evidence.tsx` is used by server pages.** Import `cx` from `classes.ts` there, not from `ui.tsx`.
+- **Workers are prebuilt.** After a change to `src/core` or `src/workers`, run `npm run workers`, or a running dev server
+  keeps the old one and new fields are missing on screen.
+- **The look is a technical tool.** Real evidence, thin lines, small type, normal scrolling. Motion only shows how parts
+  connect or that work is running. A 3D landing page and one-headline scenes were tried and taken out.
 - Tests and scripts are slow on a busy Mac. Split them and check `uptime` before blaming the code.
 
 ## Secrets and spending

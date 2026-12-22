@@ -137,7 +137,14 @@ The engine solves an outage in seconds, which is too fast to follow. So the app 
 - **The live repair waits.** The engine stops before it touches the live shop until the reader reaches the rollout, so
   what the reader sees there is happening at that moment. This is a `go_ahead` message to the engine's worker.
 - **No spoilers.** While a story plays, every other page gets `toldSoFar`: the same rows, cut off at the playhead.
-- **The report** opens when the story ends. It holds the full evidence, and any scene can be replayed from it.
+- **On screen a scene is a step** (`components/incident/steps.tsx`): one verb (Query, Analyze, Reproduce, Experiment,
+  Prove, Build fix, Deploy), one plain result, and the raw evidence under it. Finished steps fold to one line.
+- **The evidence is the recorded text.** `src/lib/evidence.ts` reads each lookup's saved answer back into a trace, a
+  query plan, log lines or connection counts. If a text cannot be read, the screen shows it as it is.
+- **The report** opens when the story ends: overview, every step, the pull request, all experiments and the journal.
+
+The live page shows the same three sources (`components/live/telemetry.tsx`): a recent request step by step, the log and
+how Postgres is used. They come with each tick from the shop's worker.
 
 A first visit starts with seven past incidents (`public/sample-history.json`, made by `scripts/build-history.ts`). They
 are real engine runs with saved AI answers and intact hash chains. Only their dates were chosen, and the app marks
