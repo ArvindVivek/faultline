@@ -26,7 +26,8 @@ export interface Asked {
 
 export async function askClaude(step: StepId, input: string): Promise<Asked> {
   const model = MODELS[STEPS[step].agent];
-  const client = new Anthropic({ timeout: 40_000, maxRetries: 1 });
+  // No automatic retry: a retry after a timeout could be billed twice, and only one call was set aside.
+  const client = new Anthropic({ timeout: 40_000, maxRetries: 0 });
   const res = await client.messages.create({
     model,
     max_tokens: MAX_TOKENS[model],
