@@ -90,6 +90,11 @@ for (const path of ["/", "/app", "/app/incidents", "/app/memory", "/app/practice
     await page.goto(path);
     await expect(page.getByRole("heading").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    // Boxes inside the page count too. Only code may scroll.
+    const boxes = await page.evaluate(() =>
+      [...document.querySelectorAll("body *")].filter((e) => e.tagName !== "PRE" && /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).map((e) => e.getAttribute("aria-label") ?? e.className),
+    );
+    expect(boxes).toEqual([]);
     expect(seen.problems).toEqual([]);
   });
 }
