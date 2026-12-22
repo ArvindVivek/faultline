@@ -84,6 +84,7 @@ export class Engine {
 
     // The first copy starts while the agents are still reading.
     const rebuild = this.checkRebuild();
+    rebuild.catch(() => {}); // awaited below; this only covers a failure before we get there
     const remembered = await this.fromMemory();
     if (remembered && (await rebuild)) await this.evaluate(remembered, 0);
 
