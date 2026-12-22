@@ -11,8 +11,9 @@ const CODES = new RegExp(`\\b(${Object.keys(GLOSSARY).sort((a, b) => b.length - 
  * plain line of explanation on hover, focus or tap. Not for use inside a button or a link.
  */
 export function Explained({ text }: { text: string }) {
+  // The joiner keeps a comma on the same line as the code before it.
   const parts = text.split(CODES);
-  return parts.map((p, i) => (i % 2 ? <Term key={i} code={p} /> : p));
+  return parts.map((p, i) => (i % 2 ? <Term key={i} code={p} /> : i > 0 && /^[,.;:]/.test(p) ? `\u2060${p}` : p));
 }
 
 function Term({ code }: { code: string }) {
