@@ -4,11 +4,11 @@ import Link from "next/link";
 import { useCallback, useEffect } from "react";
 import { useFaultline, useStory } from "@/lib/faultline-context";
 import { storyStore } from "@/lib/story-store";
-import { StoryView } from "../story/story-view";
 import { buttonClass, Empty, Skeleton } from "../ui";
 import { Report } from "./report";
+import { RunView } from "./run-view";
 
-/** While an outage is being told this is the story. Afterwards it is the report. */
+/** While an outage is being worked on this is the running list of steps. Afterwards it is the report. */
 export function IncidentPage({ id }: { id: string }) {
   const { status } = useFaultline();
   const { story, full } = useStory();
@@ -25,7 +25,7 @@ export function IncidentPage({ id }: { id: string }) {
     window.scrollTo({ top: 0 });
   }, []);
 
-  if (view && telling) return <StoryView view={view} story={story} onEnd={end} />;
+  if (view && telling) return <RunView view={view} story={story} onEnd={end} />;
   if (view && !open) return <Report key={id} view={view} />;
   if (status === "booting" || open) return <Waiting />;
   return (
@@ -37,10 +37,17 @@ export function IncidentPage({ id }: { id: string }) {
 
 function Waiting() {
   return (
-    <div role="status" aria-label="Loading the incident" className="mx-auto w-full max-w-[1040px] space-y-5 px-4 py-14 sm:px-8">
-      <Skeleton className="mx-auto h-10 w-80 max-w-full" />
-      <Skeleton className="mx-auto h-5 w-56" />
-      <Skeleton className="h-64 w-full" />
+    <div role="status" aria-label="Loading the incident" className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="space-y-4 px-4 py-6 sm:px-6 lg:border-r">
+        <Skeleton className="h-7 w-80 max-w-full" />
+        <Skeleton className="h-4 w-56" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+      <div className="space-y-3 p-4 max-lg:hidden">
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-4 w-1/2" />
+      </div>
     </div>
   );
 }

@@ -4,19 +4,21 @@ import { Check, ChevronLeft, ChevronRight, FastForward, Pause, Play } from "luci
 import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import type { IncidentView } from "@/core/types";
 import { useFaultline } from "@/lib/faultline-context";
-import { nextBeat, STORY_STEPS, toScenes, type Scene } from "@/lib/story";
+import { nextBeat, STORY_STEPS, toldSoFar, toScenes, type Scene } from "@/lib/story";
 import { storyStore, type StoryState } from "@/lib/story-store";
 import { Button, cx, StatusIcon } from "../ui";
-import { SceneView } from "./scenes";
+import { Properties } from "./properties";
+import { StepList } from "./step-list";
 
-/** Tells one incident a scene at a time. The engine is long done; the reader sets the pace. */
-export function StoryView({ view, story, onEnd }: { view: IncidentView; story: StoryState; onEnd: () => void }) {
+/** One incident as a growing list of steps. The engine is long done; the reader sets the pace. */
+export function RunView({ view, story, onEnd }: { view: IncidentView; story: StoryState; onEnd: () => void }) {
   const { engine, resumeEngine, goAhead } = useFaultline();
   const scenes = useMemo(() => toScenes(view), [view]);
   const at = Math.min(story.scene, scenes.length - 1);
   const scene = scenes[at]!;
   const beat = Math.min(story.beat, scene.beats.length - 1);
   const closed = view.outcome !== "open";
+  const told = useMemo(() => toldSoFar(view, at), [view, at]);
   const stopped = !closed && engine === "stopped";
   const deciding = scene.kind === "approve" && view.approval === "waiting";
   const more = nextBeat(scenes, { scene: at, beat }) !== null;
@@ -66,30 +68,35 @@ export function StoryView({ view, story, onEnd }: { view: IncidentView; story: S
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // A new scene starts at its top, which matters on phones. The braces matter too: scrollTo
-  // returns a promise in new browsers, and an effect may only return its clean-up.
+  // Keeps the step being worked on in view: its head first, and its newest line as it grows.
+  const active = useRef<HTMLLIElement>(null);
+  const bar = useRef<HTMLElement>(null);
   useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [at]);
-
-  // On a small screen the newest part would arrive out of sight. A verdict changes the title, so
-  // that one brings the reader back up.
-  const verdict = beat === scene.beats.length - 1 && ["rebuild", "test", "skeptic", "repair", "rollout"].includes(scene.kind);
-  useEffect(() => {
-    if (!playing || beat === 0) return;
-    const t = window.setTimeout(() => window.scrollTo({ top: verdict ? 0 : document.documentElement.scrollHeight, behavior: "smooth" }), 80);
-    return () => window.clearTimeout(t);
-  }, [beat, playing, verdict]);
+    const frame = window.setTimeout(() => {
+      const box = active.current?.getBoundingClientRect();
+      if (!box) return;
+      const top = 112;
+      const floor = (bar.current?.getBoundingClientRect().top ?? window.innerHeight) - 12;
+      const by = beat === 0 || !playing ? box.top - top : Math.max(0, box.bottom - floor);
+      if (beat === 0 && box.top >= top && box.bottom <= floor) return;
+      if (Math.abs(by) > 4) window.scrollBy({ top: by, behavior: "smooth" });
+    }, 60);
+    return () => window.clearTimeout(frame);
+  }, [at, beat, playing]);
 
   const lastOfLive = at === scenes.length - 1 && !closed;
   return (
     <div className={cx("flex flex-1 flex-col", !playing && "held")}>
       <Rail scenes={scenes} at={at} onPick={goTo} />
-      <section aria-label="What is happening" className="flex flex-1 items-start justify-center overflow-x-clip px-4 pt-9 pb-10 sm:px-8 sm:pt-12 lg:items-center lg:pt-8">
-        <div key={scene.id} className="arrive w-full max-w-[1040px]">
-          <SceneView view={view} scene={scene} beat={beat} />
+      <div className="grid flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 px-4 pt-5 pb-10 sm:px-6 lg:border-r">
+          <div className="mx-auto max-w-[840px]">
+            <p className="mb-3 text-xs text-ink-3"><span className="num">{view.id}</span> {view.facts.title}</p>
+            <StepList view={view} scenes={scenes} at={at} beat={beat} activeRef={active} />
+          </div>
         </div>
-      </section>
+        <div className="max-lg:hidden"><div className="sticky top-[93px]"><Properties view={told} step={scene} busy={playing && !over} stopped={stopped} /></div></div>
+      </div>
       {stopped && (
         <div role="status" className="arrive mx-auto mb-4 flex flex-wrap items-center gap-4 rounded-xl border border-wait-line bg-raised px-5 py-3">
           <span className="text-base">
@@ -100,11 +107,11 @@ export function StoryView({ view, story, onEnd }: { view: IncidentView; story: S
           </Button>
         </div>
       )}
-      <footer className="sticky bottom-[calc(56px+env(safe-area-inset-bottom))] z-10 border-t bg-canvas/95 backdrop-blur md:bottom-0">
-        <div className="h-0.5 bg-line">
+      <footer ref={bar} className="sticky bottom-[calc(56px+env(safe-area-inset-bottom))] z-10 border-t bg-canvas/95 backdrop-blur md:bottom-0">
+        <div className="h-px bg-line">
           <div key={key} className={cx("h-full bg-accent", more || over ? "fill" : "working")} style={{ "--long": `${ms}ms`, "--from": done / total, "--to": (done + ms) / total } as CSSProperties} />
         </div>
-        <div className="flex h-16 items-center gap-2 px-3 sm:px-6">
+        <div className="flex h-14 items-center gap-2 px-3 sm:px-6">
           <Button size="lg" look="quiet" onClick={() => goTo(at - 1)} disabled={at === 0} aria-label="Back" className="px-3!">
             <ChevronLeft size={18} aria-hidden />
           </Button>
@@ -116,7 +123,7 @@ export function StoryView({ view, story, onEnd }: { view: IncidentView; story: S
             <ChevronRight size={18} aria-hidden />
           </Button>
           <span role="status" className="min-w-0 flex-1 truncate px-2 text-ink-2 max-sm:invisible">
-            {deciding ? "Waiting for you" : !more && !over && !stopped ? <span className="flex items-center gap-2"><StatusIcon status="running" /> The engine is working</span> : "Shown at reading speed"}
+            {deciding ? "Waiting for you" : !more && !over && !stopped ? <span className="flex items-center gap-2"><StatusIcon status="running" /> The engine is working</span> : "Slowed down to reading speed"}
           </span>
           {closed ? (
             <Button look="quiet" size="lg" onClick={onEnd}>
@@ -133,40 +140,27 @@ export function StoryView({ view, story, onEnd }: { view: IncidentView; story: S
   );
 }
 
-/** One straight line from the alarm to the report. */
+/** The whole way from the alarm to the report, and where it is now. */
 function Rail({ scenes, at, onPick }: { scenes: Scene[]; at: number; onPick: (n: number) => void }) {
-  // A second look goes back to the suspects, and so does the line.
+  // A second round goes back to the suspects, and so does the mark.
   const now = STORY_STEPS.findIndex((s) => s.id === scenes[at]!.step);
-  const within = scenes.filter((s) => s.step === scenes[at]!.step);
-  const part = (within.indexOf(scenes[at]!) + 0.5) / within.length;
-  const share = (now + part) / STORY_STEPS.length;
   return (
-    <nav aria-label="Steps" className="border-b px-4 pt-4 pb-3 sm:px-8">
-      <div className="relative mx-auto max-w-[1040px]">
-        <div aria-hidden className="absolute inset-x-0 top-[11px] h-0.5 rounded-full bg-press">
-          <div className="h-full rounded-full bg-accent transition-[width] duration-1000" style={{ width: `${share * 100}%` }} />
-        </div>
-        <ol className="relative grid grid-cols-8">
-          {STORY_STEPS.map((s, i) => {
-            const first = scenes.findIndex((x) => x.step === s.id);
-            const done = i < now && first !== -1;
-            const here = i === now;
-            return (
-              <li key={s.id} aria-current={here ? "step" : undefined} className="flex justify-center">
-                <button type="button" onClick={() => onPick(first)} disabled={first === -1 || first > at} aria-label={s.label} className="flex min-h-10 min-w-10 flex-col items-center gap-1.5 disabled:cursor-default">
-                  <span className={cx("flex size-6 items-center justify-center rounded-full border-2 transition-colors duration-500", here ? "border-accent bg-accent text-canvas shadow-[0_0_20px_-2px_var(--accent)]" : done ? "border-accent bg-canvas text-accent" : "border-press bg-canvas")}>
-                    {done ? <Check size={12} strokeWidth={3.5} aria-hidden /> : here ? <span className="size-2 rounded-full bg-canvas" /> : null}
-                  </span>
-                  <span className={cx("text-xs max-sm:sr-only", here ? "font-medium text-ink" : done ? "text-ink-2" : "text-ink-3")}>{s.label}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-        <p aria-hidden className="mt-1 text-center text-xs font-medium sm:hidden">
-          {STORY_STEPS[now]!.label}
-        </p>
-      </div>
+    <nav aria-label="Steps" className="sticky top-12 z-10 border-b bg-canvas">
+      <ol className="flex h-11 items-stretch px-2 sm:px-4">
+        {STORY_STEPS.map((s, i) => {
+          const first = scenes.findIndex((x) => x.step === s.id);
+          const here = i === now;
+          const done = i < now && first !== -1;
+          return (
+            <li key={s.id} aria-current={here ? "step" : undefined} className={cx("flex min-w-0 md:flex-1", here ? "max-md:flex-none" : "max-md:flex-1")}>
+              <button type="button" onClick={() => onPick(first)} disabled={first === -1 || first > at} aria-label={s.label} className={cx("-mb-px flex min-w-0 flex-1 items-center justify-center gap-1.5 border-b-2 px-1 text-xs transition-colors duration-300 disabled:cursor-default sm:justify-start sm:px-2", here ? "border-accent font-medium text-ink" : done ? "border-line-strong text-ink-2 hover:text-ink" : "border-transparent text-ink-3")}>
+                {done ? <Check size={12} strokeWidth={2.6} aria-hidden className="shrink-0" /> : <span aria-hidden className={cx("num shrink-0 text-2xs", here && "text-accent")}>{i + 1}</span>}
+                <span className={cx("truncate", !here && "max-md:hidden")}>{s.label}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
     </nav>
   );
 }
