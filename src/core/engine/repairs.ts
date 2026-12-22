@@ -41,6 +41,19 @@ export function repairOptions(cause: Change[]): Repair[] {
       });
     }
   }
+  // Two outside failures cannot be undone, so each one gets its mildest answer.
+  const outside = cause.map((c) => workarounds(c)[0]).filter((o) => o !== undefined);
+  if (outside.length > 1) {
+    options.push({
+      title: outside.map((o, i) => (i === 0 ? o.title : `${o.title.charAt(0).toLowerCase()}${o.title.slice(1)}`)).join(", and "),
+      why: "Answers both outside failures at once.",
+      actions: outside.flatMap((o) => o.actions),
+      risk: outside.some((o) => o.risk === "high") ? "high" : "low",
+      riskReason: outside.find((o) => o.risk === "high")?.riskReason ?? LOW,
+      gradual: outside.every((o) => o.gradual),
+      undo: outside.map((o) => o.undo).join(" "),
+    });
+  }
   return options.map((o, i) => ({ id: `r${i + 1}`, ...o }));
 }
 
