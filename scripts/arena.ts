@@ -2,7 +2,7 @@
  * The practice arena, run offline.
  *   practice  A Saboteur invents outages, a Coach writes advice from what the Lead got wrong,
  *             and advice is kept only if it fixes some drills and breaks none.
- *   exam 1-3  Twelve fixed outages that practice never saw, answered by each method.
+ *   exam 1-4  Twelve fixed outages that practice never saw, answered by each method.
  * AI answers come from headless Claude Code and are saved, so a rerun repeats the same result.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -168,11 +168,16 @@ const SOLO = PROMPTS["lead.theories"].replace(/Your job:[\s\S]*/, "")
   .replace(/You suggest\.[^\n]*never claim certainty\./, "Read all the evidence and name the cause yourself.") +
   `Answer with the change ids that together caused the outage: one id, or two if both were needed or both did damage. If you truly cannot tell, answer with an empty list.`;
 
-async function exam(number: 1 | 2 | 3): Promise<void> {
+async function exam(number: number): Promise<void> {
   const EXAM = EXAMS[number - 1]!;
   const lessons = JSON.parse(readFileSync(file("../src/data/lessons.json"), "utf8")) as string[];
   const mark = (got: string[], truth: string[]) => (got.length === 0 ? "unsure" : sameSet(got, truth) ? "right" : "wrong") as "right" | "wrong" | "unsure";
-  const proven = (v: IncidentView) => (v.outcome === "resolved" ? (v.theories.find((t) => t.verdict?.status === "proven")?.suspects ?? []) : []);
+  /** What was proven counts however the incident ended: a failed repair must not hide a wrong proof. */
+  const markProof = (v: IncidentView, truth: string[]) => {
+    const got = v.theories.find((t) => t.verdict?.status === "proven")?.suspects ?? [];
+    const m = mark(got, truth);
+    return m === "wrong" && v.outcome !== "resolved" ? ("wrong_proof" as const) : m;
+  };
   const experiments: Record<string, number[]> = { faultline: [], rules: [] };
 
   const rows = await pool(EXAM, 2, async (s) => {
@@ -200,8 +205,8 @@ async function exam(number: 1 | 2 | 3): Promise<void> {
         newest: mark([ours.at(-1)!.id], drill.truth),
         solo: mark([...new Set(solo.cause)], drill.truth),
         guess: mark(first, drill.truth),
-        rules: mark(proven(rules!.view), drill.truth),
-        faultline: mark(proven(full!.view), drill.truth),
+        rules: markProof(rules!.view, drill.truth),
+        faultline: markProof(full!.view, drill.truth),
       },
     };
     console.log(s.title, JSON.stringify(row.results), "truth", drill.truth.join("+"));
@@ -220,7 +225,7 @@ async function exam(number: 1 | 2 | 3): Promise<void> {
     ],
     rows,
   };
-  writeFileSync(file(number === 3 ? "../src/data/bench.json" : `./data/exam-${number}-again.json`), `${JSON.stringify(data, null, 1)}\n`);
+  writeFileSync(file(number === EXAMS.length ? "../src/data/bench.json" : `./data/exam-${number}-again.json`), `${JSON.stringify(data, null, 1)}\n`);
   console.log(data.note);
 }
 
@@ -236,6 +241,6 @@ async function soloEvidence(s: Scenario): Promise<unknown> {
 }
 
 if (process.argv[2] === "practice") await practice();
-else if (process.argv[2] === "exam") await exam(process.argv[3] === "1" ? 1 : process.argv[3] === "2" ? 2 : 3);
+else if (process.argv[2] === "exam") await exam(Number(process.argv[3] ?? EXAMS.length));
 else throw new Error("say practice or exam");
 process.exit(0);

@@ -59,7 +59,8 @@ export async function checkDrill(s: Scenario): Promise<{ drill: Drill; capture: 
  * The exams are fixed here in code, and practice never uses them. Running the first one exposed a
  * flaw in an extra test. Fixing it means the first exam is no longer unseen, so the second was
  * written before the fixed version ran. That one exposed a half proof and a missing repair, so the
- * third was written before those fixes were graded. All three results are published.
+ * third was written before those fixes were graded. A review then found more half proofs outside the
+ * exams, so the fourth leans on outages with two causes. All results are published.
  */
 const ALL: DecoyId[] = ["banner_deploy", "receipt_deploy", "label_deploy", "log_setting"];
 const exam: [FaultId[], DecoyId[], boolean][] = [
@@ -104,7 +105,21 @@ const third: [FaultId[], DecoyId[], boolean][] = [
   [["connection_leak", "short_timeout"], ["label_deploy", "receipt_deploy"], false],
   [["memory_leak", "smaller_payment_pool"], ["banner_deploy", "receipt_deploy"], false],
 ];
+const fourth: [FaultId[], DecoyId[], boolean][] = [
+  [["memory_leak"], ["receipt_deploy", "banner_deploy", "label_deploy"], true],
+  [["small_pool"], ["log_setting", "receipt_deploy", "banner_deploy"], false],
+  [["smaller_payment_pool"], ["receipt_deploy", "log_setting", "label_deploy"], true],
+  [["missing_index", "traffic_spike"], ["label_deploy", "receipt_deploy"], false],
+  [["memory_leak", "small_pool"], ["receipt_deploy", "log_setting", "label_deploy"], false],
+  [["connection_leak", "missing_index"], ["receipt_deploy", "log_setting"], false],
+  [["slow_bank", "traffic_spike"], ["banner_deploy", "log_setting"], false],
+  [["small_pool", "smaller_payment_pool"], ["label_deploy", "banner_deploy"], false],
+  [["memory_leak", "chatty_deploy"], ["label_deploy", "banner_deploy"], false],
+  [["connection_leak", "bad_deploy"], ["label_deploy", "log_setting", "receipt_deploy"], false],
+  [["slow_bank", "small_pool"], ["receipt_deploy", "label_deploy"], false],
+  [["short_timeout", "traffic_spike"], ["log_setting", "label_deploy"], false],
+];
 const make = (list: typeof exam) => list.map(([f, d, n]) => composeScenario(f, d, n));
-export const EXAMS = [make(exam), make(second), make(third)] as const;
+export const EXAMS = [make(exam), make(second), make(third), make(fourth)] as const;
 
 export const DECOYS = ALL;

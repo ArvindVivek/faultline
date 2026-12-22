@@ -162,8 +162,8 @@
     "newest": "wrong",
     "solo": "right",
     "guess": "wrong",
-    "rules": "unsure",
-    "faultline": "unsure"
+    "rules": "right",
+    "faultline": "right"
    }
   },
   {
@@ -178,8 +178,8 @@
     "newest": "wrong",
     "solo": "right",
     "guess": "wrong",
-    "rules": "unsure",
-    "faultline": "unsure"
+    "rules": "wrong_proof",
+    "faultline": "wrong_proof"
    }
   },
   {

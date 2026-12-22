@@ -45,7 +45,7 @@ export interface BenchRow {
   truth: string[]; // plain-English causes
   combined: boolean;
   /** Per method: did it name exactly the true cause, name something wrong, or decline to say? */
-  results: Record<string, "right" | "wrong" | "unsure">;
+  results: Record<string, "right" | "wrong" | "wrong_proof" | "unsure">;
 }
 export interface BenchData {
   generatedAt: string;
