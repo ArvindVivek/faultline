@@ -1,1 +1,1064 @@
-{}
+{
+ "00132b91ca1367416788e180a17d7eabcd44be82411b37ce4315a0485f4da8a5": {
+  "lookups": [
+   {
+    "tool": "failing_request",
+    "target": "checkout"
+   },
+   {
+    "tool": "logs",
+    "target": "payments"
+   },
+   {
+    "tool": "over_time",
+    "target": "checkout"
+   }
+  ]
+ },
+ "0939dc56778baa18447ef4b0a82b68a237639916977603f7ec6a6a750da0a18a": {
+  "summary": "Change c1 could mechanically cause TOTAL_MISMATCH; c2 cannot, since it only changes cart logging. Evidence is partial.",
+  "findings": [
+   {
+    "text": "c1 could mechanically cause the mismatch: it rounds each line to 10 cents, so totals differ from expectedCents when line amounts aren't multiples of 10.",
+    "evidence": [
+     "c1: payments/charge.ts rounds each line with Math.round(l.cents / 10) * 10 before summing",
+     "around_change c1: 0% errors before, 10% errors after"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "c2 is unlikely to be the cause: it only changes cart's log level and never touches the total check in payments/charge.ts.",
+    "evidence": [
+     "c2: cart logLevel changed from info to debug",
+     "overview: c2 is a cart logging change, not a payments total change",
+     "around_change c2: 0% before, 16% errors after, a timing coincidence"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "c1 alone may not explain the 69% failure rate, since its window shows only 10% errors, so other factors may contribute.",
+    "evidence": [
+     "symptom: 69% of checkout requests fail with TOTAL_MISMATCH",
+     "around_change c1: 10% errors in the 4 s after window"
+    ],
+    "confidence": "low"
+   }
+  ]
+ },
+ "0cf1d3cfd50da5f2d62ab7ded8b1e0ffdd5b4da08e5ebb54f111beb32066c69e": {
+  "summary": "Checkouts probably fail because the bank slowed down and payments now stops waiting after 250 ms, before the bank can answer.",
+  "theories": [
+   {
+    "suspects": [
+     "c1",
+     "c2"
+    ],
+    "claim": "The bank slowed to about 430-593 ms, and payments now gives up at 250 ms, so nearly every bank call is cut off.",
+    "prediction": "Without either one, bank calls finish within the timeout and checkouts succeed."
+   },
+   {
+    "suspects": [
+     "c2"
+    ],
+    "claim": "The shorter 250 ms timeout alone cuts off bank calls, even at the bank's normal speed of about 141 ms.",
+    "prediction": "Without c2, checkouts succeed; with only c2, they still fail."
+   },
+   {
+    "suspects": [
+     "c1"
+    ],
+    "claim": "The bank slowdown alone makes calls time out, even with the old 1500 ms limit.",
+    "prediction": "Without c1, checkouts succeed; with only c1, they still fail."
+   }
+  ]
+ },
+ "15c9af50e58e25484dc15f48ce668873b30e1d4d7a1d450bea7f55f528719640": {
+  "lookups": [
+   {
+    "tool": "read_change",
+    "target": "c1"
+   },
+   {
+    "tool": "around_change",
+    "target": "c1"
+   },
+   {
+    "tool": "around_change",
+    "target": "c2"
+   }
+  ]
+ },
+ "1b20ceef9681de257cd044707d1b97ce9584ae2708e422e509bc60c8327a3af1": {
+  "summary": "The index drop in c1 is the change most likely to slow browse, while the label rename c2 is unlikely to be the mechanical cause.",
+  "findings": [
+   {
+    "text": "c1 drops order_lines_item_idx, which could force browse queries that used it into slower scans, matching the slowest-5% rise.",
+    "evidence": [
+     "read_change c1: DROP INDEX order_lines_item_idx",
+     "around_change c1: slowest 5% went from 238 ms to 1175 ms"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "c2 renames stock labels, which would not normally change query speed, so it is unlikely to be the direct cause of the slowdown.",
+    "evidence": [
+     "around_change c2: slowest 5% was already 559 ms before the change, versus 238 ms before c1",
+     "around_change c2: slowest 5% rose to 1696 ms after, but the rise likely overlaps with c1's effect"
+    ],
+    "confidence": "low"
+   }
+  ]
+ },
+ "222cb7559beca968b6935bb315e14b86c6e54c52cbf10100ca0f0a3094048080": {
+  "summary": "Checkout slowness starts in payments waiting about 1 s before its database query, likely a connection pool limit, not in the bank or Postgres queries.",
+  "findings": [
+   {
+    "text": "Payments waits roughly 990 ms before its first database query in trace:395, while the query itself takes 5 ms; the 5 POOL_TIMEOUT errors suggest a connection pool wait.",
+    "evidence": [
+     "trace:395: payments charge 1136 ms, postgres prices_for_items starts at +1080 ms and takes 5 ms",
+     "logs:payments: 5x checkout failed: POOL_TIMEOUT"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "Bank and Postgres stay near normal (143 ms and 5 ms) while payments slows to 1009 ms, pointing away from the bank and database query time.",
+    "evidence": [
+     "overview: bank 143 ms slowest 5% (normal 141 ms)",
+     "overview: postgres 5 ms slowest 5% (normal 5 ms)",
+     "overview: payments 1009 ms slowest 5% (normal 151 ms)"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "Checkout slowdown begins in the 9-12 s window and errors peak at 15% in 12-15 s, matching the payments wait pattern rather than a gateway or inventory issue.",
+    "evidence": [
+     "over_time checkout: 9-12 s slowest 5% 784 ms; 12-15 s 15% errors, slowest 5% 1186 ms",
+     "overview: gateway 3 ms (normal 3 ms); inventory 112 ms (normal 90 ms)"
+    ],
+    "confidence": "low"
+   }
+  ]
+ },
+ "29b40cd04222f99b8514a1b583cab45f73bee97e9baa5dde641f2e006cd53634": {
+  "summary": "Database and connections look unlikely to explain the failure: pools stay low and query reads match normal levels.",
+  "findings": [
+   {
+    "text": "Connection use never climbs and stays flat; inventory peaks at 3 then falls to 0, so no leak.",
+    "evidence": [
+     "connections:inventory: 0, 3, 0, 1, 1, 1, 0, 0, 0, 1",
+     "connections:payments: single 1 at 6 s, otherwise 0",
+     "connections:cart: all 0"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "Every query reads its normal page count, so a missing index is not indicated.",
+    "evidence": [
+     "query:units_sold: 3 pages (normal 3)",
+     "query:insert_order: 3 pages (normal 3)",
+     "query:items_in_category: 2 pages (normal 2)"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "Database evidence points away from the cause; pool and query load do not explain the 66% RESTARTING failures.",
+    "evidence": [
+     "symptom: 66% of checkout requests fail with RESTARTING",
+     "alarm at 14 s, when inventory pool use is 0"
+    ],
+    "confidence": "medium"
+   }
+  ]
+ },
+ "307911466a60d358e3483dee2a642edf407743a75e9ef0b0c167b8906d503bab": {
+  "summary": "Database and connections look normal: query reads match baseline and pools show no leak, so they likely don't explain slow checkout.",
+  "findings": [
+   {
+    "text": "Every query reads its normal page count, such as units_sold at 3 and stock_for_items at 2, so a missing index does not show up.",
+    "evidence": [
+     "query:units_sold",
+     "query:stock_for_items"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "Inventory connections rose to 6 then fell back to 2, and payments and cart stayed low, so no connection leak appears.",
+    "evidence": [
+     "connections:inventory",
+     "connections:payments",
+     "connections:cart"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "Database reads and pool use look normal, so the database probably does not explain the slow checkout; the cause may lie elsewhere.",
+    "evidence": [
+     "query:insert_order",
+     "query:insert_cart_item",
+     "connections:inventory"
+    ],
+    "confidence": "medium"
+   }
+  ]
+ },
+ "3a799288ee1b1067f89f018a000bea076dbf4d3aa1c9adfab2f2c09410ee3541": {
+  "summary": "Cart's connection pool climbs to its ceiling and stays there, which suggests a cart-side connection leak rather than slow database queries.",
+  "findings": [
+   {
+    "text": "Cart's connection count climbs to its 10-connection ceiling by 18 s and stays there, a pattern of a connection leak.",
+    "evidence": [
+     "connections:cart"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "Every query reads its normal page count, including insert_cart_item at 3 pages, so a missing index is unlikely.",
+    "evidence": [
+     "query:insert_cart_item",
+     "query:items_in_category",
+     "query:units_sold"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "Inventory's pool stays at 0 to 3 connections, which suggests the shared database is not saturated for everyone.",
+    "evidence": [
+     "connections:inventory"
+    ],
+    "confidence": "medium"
+   }
+  ]
+ },
+ "3cfda6efd272b38922a7189e6b69f49b66635c3525f1f36f706088491a0ad997": {
+  "summary": "The checkout slowdown appears to start at the gateway, before any downstream call, though the evidence is limited and not conclusive.",
+  "findings": [
+   {
+    "text": "In the failing checkout trace, 403 ms passes in the gateway route step before inventory is called, so the delay starts at the gateway.",
+    "evidence": [
+     "trace:149: gateway route request 403 ms, then inventory check starts at +403 ms"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "Downstream calls in the same trace (inventory 85 ms, payments 151 ms, bank 141 ms, postgres 5 ms) are close to their normal times, so they do not explain the 639 ms total.",
+    "evidence": [
+     "trace:149: inventory 85 ms, payments 151 ms, bank 141 ms, postgres 5 ms",
+     "overview: payments normal 151 ms, bank normal 141 ms"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "The trace ends with OUT_OF_MEMORY at the gateway, yet the gateway reports 0% errors, so the RESTARTING label may be a symptom rather than the root cause.",
+    "evidence": [
+     "trace:149: failed with OUT_OF_MEMORY at gateway",
+     "overview: gateway 0% errors"
+    ],
+    "confidence": "low"
+   }
+  ]
+ },
+ "45b3a77f022dc8ff62a7429efdbd127094dd4a9faed87aa0e6d2713275a4c65c": {
+  "lookups": [
+   {
+    "tool": "read_change",
+    "target": "c2"
+   },
+   {
+    "tool": "around_change",
+    "target": "c2"
+   },
+   {
+    "tool": "around_change",
+    "target": "c3"
+   }
+  ]
+ },
+ "470924fa049713fdcc2168ce16d3ef236e1db955e1b8ce85bc3acccbaa19b714": {
+  "lookups": [
+   {
+    "tool": "read_change",
+    "target": "c2"
+   },
+   {
+    "tool": "around_change",
+    "target": "c2"
+   },
+   {
+    "tool": "around_change",
+    "target": "c1"
+   }
+  ]
+ },
+ "4aa8113c83e595aa3e4f4fe3fe215850d1c17cfe5b354cad4f2562eb72b9d8f3": {
+  "summary": "Checkout probably slowed because payments was cut to one database connection just as traffic tripled, so charges queued for that connection.",
+  "theories": [
+   {
+    "suspects": [
+     "c1",
+     "c2"
+    ],
+    "claim": "Traffic at 3.1 times normal meets a payments pool cut to one connection, so charges queue about a second and some time out.",
+    "prediction": "Without either change, checkout stays much faster and the pool timeouts stop."
+   },
+   {
+    "suspects": [
+     "c2"
+    ],
+    "claim": "Cutting the payments pool from 6 to 1 makes charges wait in line for one connection, even at normal traffic.",
+    "prediction": "With poolSize back at 6, checkout stays fast even under the higher traffic."
+   },
+   {
+    "suspects": [
+     "c3"
+    ],
+    "claim": "The stock label rename slows inventory and so checkout; this is doubtful, since it seems to change only display text.",
+    "prediction": "Without the rename, checkout will probably stay just as slow."
+   }
+  ]
+ },
+ "50d219e01237a336302829a2b6196699096b6fef9eb23ffa3437e9e3f395121d": {
+  "lookups": [
+   {
+    "tool": "read_change",
+    "target": "c1"
+   },
+   {
+    "tool": "around_change",
+    "target": "c1"
+   },
+   {
+    "tool": "around_change",
+    "target": "c2"
+   }
+  ]
+ },
+ "558d600b5bb6a0e020c69ea1f39e1a1a4d7d66b44632cdec4682bb3bdd50eccf": {
+  "summary": "Checkout failures begin when payments rejects the order total as mismatched at charge time, while latency, inventory and the bank stay normal.",
+  "findings": [
+   {
+    "text": "The failure starts at the payments charge step, which returns TOTAL_MISMATCH after inventory finishes, so the error is a total disagreement, not an outage.",
+    "evidence": [
+     "trace:117",
+     "logs:payments"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "Slowness is not the cause: gateway, inventory, postgres and bank timings match their normal baselines, and inventory's 85 ms stock check sits near its 90 ms norm.",
+    "evidence": [
+     "trace:117",
+     "overview:inventory",
+     "overview:gateway",
+     "overview:bank"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "The total likely comes from the price lookup that runs around the charge step, since payments is the only service rejecting orders; this is a suspicion, not proven.",
+    "evidence": [
+     "query:prices_for_items",
+     "trace:117",
+     "overview:payments"
+    ],
+    "confidence": "low"
+   }
+  ]
+ },
+ "56da5b6dbe7db602164e1972928e928c4cf4af08d0cbf02dfaf2467debe83b18": {
+  "summary": "Revert the bank timeout to 1500 ms, since the proven cause is the 250 ms change (c2) against a bank now answering about 2.8 times slower.",
+  "order": [
+   "r1",
+   "r2"
+  ]
+ },
+ "583618d26098678126919ef052c31bbdd5b81d8d2d794bad87eaba3587715d5d": {
+  "summary": "The coupon-leak theory may be wrong or incomplete; the holiday banner or shopper mix could also explain the POOL_TIMEOUT failures.",
+  "tests": [
+   {
+    "id": "different_shoppers",
+    "why": "Removes the suspect c1. If failures persist without it, the coupon-leak theory is wrong or incomplete."
+   },
+   {
+    "id": "without_c2",
+    "why": "Keeps c1 but drops the banner. If failures stop, the banner, not c1, may be the real cause."
+   }
+  ]
+ },
+ "590d1ea1c881794f40b6f035667d9882e19cf5d58a20e76405f97758af6c5ad6": {
+  "summary": "Browse slowness starts in inventory, where requests wait for a database connection pool before their queries run.",
+  "findings": [
+   {
+    "text": "Browse time starts in inventory, which waits about 926 ms before its first Postgres query and logs 9 POOL_TIMEOUT errors.",
+    "evidence": [
+     "trace:156 (inventory list items: +3 ms start, first postgres query at +926 ms)",
+     "logs:inventory (9x browse failed: POOL_TIMEOUT)"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "Postgres queries also slow at the tail (units_sold 572 ms vs 5 ms normal), which could hold pooled connections longer and make others wait.",
+    "evidence": [
+     "query:units_sold (trace:156, 572 ms)",
+     "overview postgres (slowest 5% 565 ms vs normal 5 ms)"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "Gateway and bank timings stay near normal while browse errors and slowdown begin around 6-9 s, pointing at the inventory path rather than the front door.",
+    "evidence": [
+     "overview gateway (3 ms, normal 3 ms)",
+     "over_time:browse (6-9 s slowest 5% 1175 ms; 9-12 s 9% errors)",
+     "overview bank (141 ms, normal 141 ms)"
+    ],
+    "confidence": "medium"
+   }
+  ]
+ },
+ "5eed9281df6e41dacb9e66cdf0065785d8f9070ae18c083b2303e4db6f94791c": {
+  "summary": "Theory blames migration c1 for a dropped index. Two tests try to sink it: different shoppers and removing c2.",
+  "tests": [
+   {
+    "id": "different_shoppers",
+    "why": "If the index drop is the cause, any shopper should still hit slow browse; a healthy result would undercut it."
+   },
+   {
+    "id": "without_c2",
+    "why": "Keeps c1 in place, so failure fits the theory; recovery would point to c2 instead."
+   }
+  ]
+ },
+ "5ef9569cafbe31aa5f355bd35b4f46b93a69aa5b703312a4301b524609fefb1a": {
+  "lookups": [
+   {
+    "tool": "connections",
+    "target": "payments"
+   },
+   {
+    "tool": "connections",
+    "target": "cart"
+   },
+   {
+    "tool": "connections",
+    "target": "inventory"
+   }
+  ]
+ },
+ "62bfc0d0d2d597c9525536a5760d060c5d53793142d2f564fe0e8ffd4a2fc992": {
+  "lookups": [
+   {
+    "tool": "failing_request",
+    "target": "checkout"
+   },
+   {
+    "tool": "over_time",
+    "target": "checkout"
+   },
+   {
+    "tool": "logs",
+    "target": "payments"
+   }
+  ]
+ },
+ "67ab697ea1663492b7fb3bfc3e5cca64a2fd4e3f9b8a0141163ed4702ef8a911": {
+  "summary": "Leading theory says 3.1x traffic plus a one-connection payments pool causes queueing; these tests try to show it is incomplete.",
+  "tests": [
+   {
+    "id": "different_shoppers",
+    "why": "Removes the suspect load pattern. If checkout stays healthy, the traffic and pool theory is weakened."
+   },
+   {
+    "id": "restart_only",
+    "why": "Keeps both suspects. If a restart alone clears slowness, stale connections may matter more than pool size."
+   }
+  ]
+ },
+ "68bd16793d4b8e2cc953dff7d1c1c30ca04bcd14a8d4b114d8e5b0b89f01730d": {
+  "summary": "The leading theory blames c2's page cache; these two tests check whether checkouts still fail without it and whether a restart alone fixes them.",
+  "tests": [
+   {
+    "id": "different_shoppers",
+    "why": "Removes c2, the suspect. If checkouts still fail at 66%, the page-cache theory is wrong or incomplete."
+   },
+   {
+    "id": "restart_only",
+    "why": "Keeps c2. If the leak is real, failures should return soon after a gateway restart rather than stay gone."
+   }
+  ]
+ },
+ "6cf8cd6672b0ab92718666f211a1dffcba49777c5ed418375f1e070b2cf183a5": {
+  "summary": "Checkouts most likely fail because c1 changed how payments rounds totals, while the cart logging change c2 looks harmless but is worth ruling out.",
+  "theories": [
+   {
+    "suspects": [
+     "c1"
+    ],
+    "claim": "c1 rounds each order line to 10 cents instead of whole cents, so payments' total differs from the expected total and the charge is rejected.",
+    "prediction": "Without c1, checkouts stop failing with TOTAL_MISMATCH, even with c2 still in place."
+   },
+   {
+    "suspects": [
+     "c2"
+    ],
+    "claim": "c2 turns on debug logging in cart, which might disturb checkout, though it never touches the total check, so this is doubtful.",
+    "prediction": "Without c2 but with c1, TOTAL_MISMATCH failures should stop if this theory is right."
+   }
+  ]
+ },
+ "6ecc03bb9fa0dd324804dd3b05d7d37f0d4a64b49bde455e2a3e542ba7a94d5c": {
+  "summary": "Cutting the payments pool from 6 to 1 (c2) is the strongest suspect for slow checkout; the traffic rise (c1) looks like a weaker contributor.",
+  "findings": [
+   {
+    "text": "Cutting payments poolSize from 6 to 1 (c2) could queue checkout calls behind one connection; slowest 5% rose from 235 to 534 ms.",
+    "evidence": [
+     "c2",
+     "around_change:c2 4 s before: slowest 5% 235 ms",
+     "around_change:c2 4 s after: slowest 5% 534 ms"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "The 3.1x traffic rise (c1) could add load, but slowest 5% only moved from 220 to 274 ms, a smaller jump than c2's.",
+    "evidence": [
+     "c1",
+     "around_change:c1 4 s before: slowest 5% 220 ms",
+     "around_change:c1 4 s after: slowest 5% 274 ms"
+    ],
+    "confidence": "low"
+   },
+   {
+    "text": "The inventory label rename (c3) is unlikely to add latency, since it only changes display text and has no lookup showing an effect.",
+    "evidence": [
+     "c3"
+    ],
+    "confidence": "low"
+   }
+  ]
+ },
+ "70d6ef645b9c9483d3c43fdaec02e95878bea4d29cc8f455851cfcf949262b81": {
+  "lookups": [
+   {
+    "tool": "failing_request",
+    "target": "browse"
+   },
+   {
+    "tool": "over_time",
+    "target": "browse"
+   },
+   {
+    "tool": "logs",
+    "target": "inventory"
+   }
+  ]
+ },
+ "71629ff1aba014ecbd72297fc1be322bb4b084ff939a2926cd8591221ebeb608": {
+  "summary": "The leading theory says the slower bank plus the 250 ms timeout cause the failures. Removing the suspects should stay healthy if it is right.",
+  "tests": [
+   {
+    "id": "different_shoppers",
+    "why": "If failures persist without c1 and c2, the timeout theory is incomplete, since shopper mix would be the cause."
+   }
+  ]
+ },
+ "7ddb3af67167c1e76c3a2927076ea3915c7f106320adbe9eff091dfd28ccea88": {
+  "summary": "The gateway probably runs out of memory and restarts because c2 keeps every rendered page; c3 and c1 look harmless but can be tested.",
+  "theories": [
+   {
+    "suspects": [
+     "c2"
+    ],
+    "claim": "The gateway stores every rendered product page and never removes any, so its memory fills, it crashes and restarts, and checkouts fail.",
+    "prediction": "Without c2, gateway memory stays flat and checkouts stop failing with RESTARTING."
+   },
+   {
+    "suspects": [
+     "c3"
+    ],
+    "claim": "Errors jumped soon after the receipt wording change, so it might break payments, though its code only changes text and the timing is probably coincidence.",
+    "prediction": "Without c3 alone, the gateway will probably still restart and checkouts still fail."
+   },
+   {
+    "suspects": [
+     "c1"
+    ],
+    "claim": "Debug logging in cart might add enough extra work to slow checkouts, though no finding links it to the gateway running out of memory.",
+    "prediction": "Without c1 alone, the gateway will probably still run out of memory and restart."
+   }
+  ]
+ },
+ "80244cfd713d31a69493ae4fb3704263eca16c410e451d4042b6ad8ea5bfd78f": {
+  "lookups": [
+   {
+    "tool": "logs",
+    "target": "cart"
+   },
+   {
+    "tool": "failing_request",
+    "target": "add_to_cart"
+   },
+   {
+    "tool": "over_time",
+    "target": "add_to_cart"
+   }
+  ]
+ },
+ "80b08ab65548fee70ec528e14b3ef4d04fbed433db3dbe5d67a3e175362a6cb1": {
+  "lookups": [
+   {
+    "tool": "failing_request",
+    "target": "checkout"
+   },
+   {
+    "tool": "logs",
+    "target": "payments"
+   },
+   {
+    "tool": "logs",
+    "target": "cart"
+   }
+  ]
+ },
+ "8a44dc79c6cada71031c5f118acddf5f7a7fcc46d91e9a4d9526659b2cc69de4": {
+  "summary": "The c1 cent-rounding theory is plausible but unproven; these tests try to show it is wrong or incomplete.",
+  "tests": [
+   {
+    "id": "different_shoppers",
+    "why": "Removes c1 from the copy; if TOTAL_MISMATCH persists, c1 is not the sole cause."
+   },
+   {
+    "id": "restart_only",
+    "why": "Keeps c1 and only restarts payments; if checkouts pass, the rounding theory is wrong."
+   }
+  ]
+ },
+ "93721685b715ea50455735ebac0310dcec64e1622dea536484258478e330af4b": {
+  "lookups": [
+   {
+    "tool": "query_plan",
+    "target": "units_sold"
+   },
+   {
+    "tool": "connections",
+    "target": "inventory"
+   },
+   {
+    "tool": "connections",
+    "target": "cart"
+   }
+  ]
+ },
+ "97a0639837fd4875c4e09f654c3c613a4d12e7678d8c1bcc1f9a421fc6558c11": {
+  "lookups": [
+   {
+    "tool": "failing_request",
+    "target": "checkout"
+   },
+   {
+    "tool": "logs",
+    "target": "payments"
+   },
+   {
+    "tool": "logs",
+    "target": "cart"
+   }
+  ]
+ },
+ "98ce6b35ede528baa1b1cc204801111dc0eef7a063864325946ac013a75f536f": {
+  "summary": "Rolling back c2 undoes the proven cause, is low risk, and is easy to reverse, so it should be tried first.",
+  "order": [
+   "r1"
+  ]
+ },
+ "98d717aa34faae3546bc5558a49c793c4ea78389badbf86445ed07102fcf9985": {
+  "summary": "Rolling back c1, the coupon check added to cart, undoes the change linked to the timeouts, is low risk, and can be tested on a few shoppers first.",
+  "order": [
+   "r1"
+  ]
+ },
+ "9d5d70e05c70a7bd225423334396f5463502ad81cc6706c87b89ad3f78493577": {
+  "summary": "The database likely explains the slow browse: units_sold scans far too many pages, and the inventory pool saturates, but no leak shows.",
+  "findings": [
+   {
+    "text": "The units_sold query does a sequential scan of order_lines, reading 690 pages where normal is 3, which points to a missing index on item_id.",
+    "evidence": [
+     "query:units_sold",
+     "query_plan:units_sold"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "The inventory pool sits at its limit of 6 connections from about 6 s onward, which fits slow queries holding connections rather than a leak.",
+    "evidence": [
+     "connections:inventory"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "The cart pool peaks at 3 connections and drops back, so cart connections do not look like the cause.",
+    "evidence": [
+     "connections:cart"
+    ],
+    "confidence": "medium"
+   }
+  ]
+ },
+ "9f669fd90180647f06bf3c4686236d17e92d48547458810e62abb3e285ef5158": {
+  "lookups": [
+   {
+    "tool": "connections",
+    "target": "payments"
+   },
+   {
+    "tool": "connections",
+    "target": "cart"
+   },
+   {
+    "tool": "connections",
+    "target": "inventory"
+   }
+  ]
+ },
+ "a04eba0434cebc45abf3169c2d0ce2ae1492982c27389667e9515b168ac8808b": {
+  "lookups": [
+   {
+    "tool": "connections",
+    "target": "cart"
+   },
+   {
+    "tool": "connections",
+    "target": "inventory"
+   },
+   {
+    "tool": "query_plan",
+    "target": "insert_cart_item"
+   }
+  ]
+ },
+ "ab025315a696e07a1300091a7fd55439fc9bc99ae88892743b70c04f0936441a": {
+  "summary": "c1 may leak pooled connections on invalid coupons; c2, a home-page banner, cannot mechanically cause the add_to_cart pool timeouts.",
+  "findings": [
+   {
+    "text": "c1 returns early on an invalid coupon without releasing conn, so each such request could leak a pooled connection.",
+    "evidence": [
+     "c1"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "Among these changes, c1 has a leak path, but its window shows 0% errors, so it may not explain the 95% failure alone.",
+    "evidence": [
+     "c1"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "c2 only adds a gateway home-page banner, touching no cart or database code, so it cannot mechanically cause add_to_cart pool timeouts.",
+    "evidence": [
+     "c2"
+    ],
+    "confidence": "high"
+   }
+  ]
+ },
+ "b0a5e82cbc94994a79c07611b14145f5847833b28450f2a0fad35c696620b9f8": {
+  "summary": "The timeout cut from 1500 ms to 250 ms (c2) could mechanically cause the BANK_TIMEOUT failures; the bank slowdown (c1) alone likely would not.",
+  "findings": [
+   {
+    "text": "c2 could mechanically cause this: bankTimeoutMs dropped to 250 ms, below the 430-593 ms bank latencies seen, so calls get cut off.",
+    "evidence": [
+     "change:c2",
+     "around_change:c2 (0% errors before, 26% after)",
+     "read_change:c2 (bankTimeoutMs 1500 to 250)"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "c1 (bank slowdown) alone likely could not explain the failures: at a 1500 ms timeout, slowest calls near 593 ms would still finish.",
+    "evidence": [
+     "change:c1",
+     "around_change:c1 (slowest 5% 593 ms)",
+     "read_change:c2 (timeout was 1500 ms before c2)"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "c3 (receipt wording change) is unlikely to cause timeouts, since it does not touch the bank call or its timing settings.",
+    "evidence": [
+     "overview:c3 (clearer wording on receipts)"
+    ],
+    "confidence": "low"
+   }
+  ]
+ },
+ "b2a922650aeaacedcd549b1b41f3e7c509d8c51a54bdae1c312e20e0518b54d6": {
+  "lookups": [
+   {
+    "tool": "connections",
+    "target": "payments"
+   },
+   {
+    "tool": "connections",
+    "target": "cart"
+   },
+   {
+    "tool": "connections",
+    "target": "inventory"
+   }
+  ]
+ },
+ "b69471446408d7fcd40a02245c2eda4004fda5fd80632a0201fc2aa0a19bf15e": {
+  "summary": "Rolling back the whole-cents rounding change is the proven cause's direct undo, and it is low risk because it restores a previously healthy version.",
+  "order": [
+   "r1"
+  ]
+ },
+ "bcbf1f33102f909c2b6624757a48a4be58f917602f7efff2d55aeeb151089128": {
+  "summary": "add_to_cart fails inside cart's add-item step after a 1000 ms pool wait, while the gateway and most downstream services stay normal.",
+  "findings": [
+   {
+    "text": "The delay and failure start inside cart's add-item step: the gateway takes 3 ms, then cart waits 1000 ms and fails with POOL_TIMEOUT.",
+    "evidence": [
+     "trace:227",
+     "add_to_cart failing_request: +3 ms cart add item 1000 ms POOL_TIMEOUT",
+     "overview: gateway 3 ms normal, cart 100% errors"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "Slow responses appear at 12-15 s, before errors rise at 15-18 s, while inventory, payments and bank latencies stay at normal levels.",
+    "evidence": [
+     "add_to_cart over_time: 12-15 s slowest 302 ms, 15-18 s 43% errors",
+     "overview: inventory 90 ms normal, payments 146 ms normal, bank 136 ms normal"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "Postgres stays at its normal 5 ms with 0% errors, so a slow database alone does not explain the pool wait; cart's own connection use is a candidate.",
+    "evidence": [
+     "overview: postgres 5 ms, 0% errors, normal 5 ms",
+     "lookups: cart logs 20x POOL_TIMEOUT"
+    ],
+    "confidence": "low"
+   }
+  ]
+ },
+ "c5a78270546d8ab83e77ebba574984f32a17d98bd2bb4a26522326c3f6bc75e3": {
+  "summary": "Database and connections look normal: pools stay near zero and pages read match normal, so they do not explain TOTAL_MISMATCH.",
+  "findings": [
+   {
+    "text": "Payments pool stays near zero, with one sample of one connection in use, so no leak is visible.",
+    "evidence": [
+     "connections:payments"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "Every query reads its normal page count, so no missing index shows up, even though prices_for_items scans 237 rows.",
+    "evidence": [
+     "query:prices_for_items",
+     "query:units_sold",
+     "query:insert_order"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "Evidence points away from the database: the failure is more likely in how checkout totals are computed or checked.",
+    "evidence": [
+     "query:prices_for_items",
+     "query:insert_order",
+     "connections:payments"
+    ],
+    "confidence": "low"
+   }
+  ]
+ },
+ "c5af4def4cc8c74ffafa8e33965ef5275a62eb5890e1e36fb4a05ef4efacd186": {
+  "summary": "Checkout failures start at the outside bank authorize calls inside payments, while inventory and Postgres stay at normal speed.",
+  "findings": [
+   {
+    "text": "The failure starts at the bank authorize call made by payments; trace:91 shows two 250 ms BANK_TIMEOUTs after the charge begins.",
+    "evidence": [
+     "trace:91",
+     "logs payments: 25x checkout failed: BANK_TIMEOUT",
+     "overview: payments 100% errors, bank 100% errors"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "The bank looks slow or unreachable: bank latency rose from 141 ms to 250 ms with all calls erroring, and payments rose from 151 ms to 505 ms.",
+    "evidence": [
+     "overview: bank 100% errors, slowest 5% 250 ms (normal 141 ms)",
+     "overview: payments slowest 5% 505 ms (normal 151 ms)"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "Inventory and Postgres look healthy, with normal latency and no errors, so they appear in the trace but are unlikely the source.",
+    "evidence": [
+     "overview: inventory slowest 5% 90 ms (normal 90 ms)",
+     "overview: postgres slowest 5% 5 ms (normal 5 ms)",
+     "query:over_time checkout 0-3 s: 0% errors"
+    ],
+    "confidence": "medium"
+   }
+  ]
+ },
+ "cc6d70852af921bb48d89ada1861077d2faa256a11180647388cfdd7f0eb8c45": {
+  "lookups": [
+   {
+    "tool": "read_change",
+    "target": "c2"
+   },
+   {
+    "tool": "around_change",
+    "target": "c2"
+   },
+   {
+    "tool": "around_change",
+    "target": "c1"
+   }
+  ]
+ },
+ "cc74500c5851c5a48cf1c3f9526619c0735af2280499f79ee841c8da65b4b4cd": {
+  "lookups": [
+   {
+    "tool": "query_plan",
+    "target": "prices_for_items"
+   },
+   {
+    "tool": "query_plan",
+    "target": "insert_order"
+   },
+   {
+    "tool": "connections",
+    "target": "payments"
+   }
+  ]
+ },
+ "d02a2ebca8466147019a8ff8b793f0f22ea110fbc18978607e0a45d8ea77f4a2": {
+  "summary": "The database and its connections look normal, so they do not explain the BANK_TIMEOUT failures; the outside bank call is the likelier cause.",
+  "findings": [
+   {
+    "text": "Database queries read their normal page counts, so there is no sign of a missing index: query:units_sold 3 of 3, query:insert_order 3 of 3.",
+    "evidence": [
+     "query:units_sold: reads 3 pages (normal 3)",
+     "query:insert_order: reads 3 pages (normal 3)",
+     "query:items_in_category: reads 2 pages (normal 2)"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "Connection use does not show a leak: payments peaks at 5 then falls back to 1, and cart and inventory stay low.",
+    "evidence": [
+     "connections payments: 0, 1, 0, 1, 5, 3, 2, 1",
+     "connections cart: all 0",
+     "connections inventory: peaks at 2, ends at 0"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "The failures match a slow or unresponsive outside bank call, since the database and pools look healthy during the BANK_TIMEOUT failures.",
+    "evidence": [
+     "symptom: 96% of checkout requests fail with BANK_TIMEOUT",
+     "connections payments: 0, 1, 0, 1, 5, 3, 2, 1"
+    ],
+    "confidence": "medium"
+   }
+  ]
+ },
+ "d45bb1e81ca23de584bae85054d6b5d5f3bbc6b9c2a9a9cde85cf3cafd807439": {
+  "summary": "The gateway memory leak from c2 is the most plausible mechanical cause; c3's wording change cannot cause restarts despite the error spike after it.",
+  "findings": [
+   {
+    "text": "c2 adds a Map that stores every rendered page and never evicts entries, so gateway memory grows with each browse and could eventually force restarts.",
+    "evidence": [
+     "c2",
+     "around_change:c2 (4 s window shows no error change yet)"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "c3 only changes receipt wording, so by its code it cannot mechanically produce RESTARTING, even though errors jumped to 82% after it.",
+    "evidence": [
+     "c3",
+     "around_change:c3"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "c1 raises cart logging to debug, which could add load, but nothing here links it to RESTARTING errors.",
+    "evidence": [
+     "c1"
+    ],
+    "confidence": "low"
+   }
+  ]
+ },
+ "eb448df3dcf941c4d1277eb962acff21310a7be36823f705f27b8954c67acc50": {
+  "summary": "Cart most likely runs out of database connections because the new coupon check (c1) does not return them, while the banner (c2) looks harmless.",
+  "theories": [
+   {
+    "suspects": [
+     "c1"
+    ],
+    "claim": "The coupon check returns early on invalid coupons without releasing its database connection, so cart's 10 connections slowly run out and add_to_cart times out.",
+    "prediction": "Without c1, cart's connections stay below 10 and add_to_cart stops failing with POOL_TIMEOUT."
+   },
+   {
+    "suspects": [
+     "c2"
+    ],
+    "claim": "The holiday banner went live shortly before errors rose, so it might have triggered the failure, though it touches no cart or database code.",
+    "prediction": "Without c2 but with c1, add_to_cart should still fail, which would clear the banner."
+   }
+  ]
+ },
+ "ee2dbba4398c8868973f8ee1ddacab309213d3e2bc42af67f3a417b6074da674": {
+  "lookups": [
+   {
+    "tool": "read_change",
+    "target": "c1"
+   },
+   {
+    "tool": "around_change",
+    "target": "c1"
+   },
+   {
+    "tool": "read_change",
+    "target": "c2"
+   }
+  ]
+ },
+ "fbeb303f30c49a5a8f9ab45f3a82ba69fa3b48e0a1ebd6ccf9e7f65bfc1a947f": {
+  "summary": "Restoring payments poolSize to 6 undoes the proven cause (c2), which was the change that starved checkout of connections, and it is low risk.",
+  "order": [
+   "r1",
+   "r2",
+   "r3"
+  ]
+ },
+ "fcccd56c1b2cb2b10c9e72d527eab318421e45a04e8ee7c7aa9a607345748ac2": {
+  "summary": "Browse most likely slowed because migration c1 dropped an index, so slow stock queries filled the inventory connection pool; the label rename c2 looks harmless.",
+  "theories": [
+   {
+    "suspects": [
+     "c1"
+    ],
+    "claim": "The migration dropped order_lines_item_idx, so units_sold scans the whole table, holds all 6 inventory connections, and makes other browse requests wait.",
+    "prediction": "Without c1, units_sold reads about 3 pages and browse stays fast without POOL_TIMEOUT errors."
+   },
+   {
+    "suspects": [
+     "c2"
+    ],
+    "claim": "The stock label rename changed inventory code in a way that slows browse; this is doubtful, since slowdown began around 6 s, before c2.",
+    "prediction": "Without c2 but with c1, browse will probably stay slow, ruling c2 out."
+   }
+  ]
+ },
+ "fe2b76f64092b4a5bef8c9f7d3c1369ec171f14cbf19b4875e7b0b8e5c9b0e9d": {
+  "summary": "Undoing migration 0042_tidy_indexes is the proven cause and the only option; it restores the missing index, but it's high-risk on the live database.",
+  "order": [
+   "r1"
+  ]
+ }
+}
