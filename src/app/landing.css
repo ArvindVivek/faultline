@@ -572,3 +572,18 @@
     display: none;
   }
 }
+
+/* Laptops with little height: one line for the heading, so it stays clear of the roof. */
+@media (min-width: 1024px) and (max-height: 800px) {
+  .lp-try {
+    min-height: 0;
+  }
+  .lp-try .lp-heading {
+    top: 32px;
+    max-width: none;
+    font-size: clamp(30px, 6svh, 46px);
+  }
+  .lp-try .lp-heading .lp-swap > * {
+    display: inline;
+  }
+}
