@@ -50,9 +50,8 @@ export class LiveShop {
   private failingFor = 0;
   private detectedAt: number | null = null;
   private captured = false;
-  /** Repairs already applied, so a resumed engine never applies one twice. */
+  /** Repair steps already done. */
   private applied = new Set<string>();
-  private trafficFactor = 1;
 
   constructor(
     db: PGlite,
@@ -72,7 +71,7 @@ export class LiveShop {
       seed: scenario?.seed ?? seed,
       factorAt: (t) => {
         const spike = this.pending.find((p) => p.op.t === "traffic") ?? this.changes.find((p) => p.op.t === "traffic");
-        return spike && spike.op.t === "traffic" && t >= spike.at ? spike.op.factor : this.trafficFactor;
+        return spike && spike.op.t === "traffic" && t >= spike.at ? spike.op.factor : 1;
       },
       hostileAfter: scenario?.hostileNote ? 6000 : null,
     });
@@ -204,15 +203,29 @@ export class LiveShop {
 
   // -------------------------------------------------------------- repairs on the live shop
 
-  hasApplied(key: string): boolean {
-    return this.applied.has(key);
+  /** Starts a repaired version next to the current one, or widens it. */
+  async canary(key: string, actions: RepairAction[], changes: Change[], percent: number): Promise<void> {
+    this.world.openCanary(percent);
+    await this.once(`${key}:prepare`, () => applyActions(this.world, actions, changes, "canary"));
   }
 
-  /** `key` makes it safe to call twice: the second call does nothing. */
-  async applyRepair(key: string, actions: RepairAction[], changes: Change[], target: "stable" | "canary"): Promise<void> {
+  promote(key: string): Promise<void> {
+    return this.once(`${key}:promote`, async () => this.world.promoteCanary());
+  }
+
+  undo(key: string): Promise<void> {
+    return this.once(`${key}:undo`, async () => this.world.undoRollout());
+  }
+
+  direct(key: string, actions: RepairAction[], changes: Change[]): Promise<void> {
+    return this.once(`${key}:direct`, () => applyActions(this.world, actions, changes));
+  }
+
+  /** A step that already happened is skipped, so a resumed engine never repeats a repair. */
+  private async once(key: string, work: () => Promise<void>): Promise<void> {
     if (this.applied.has(key)) return;
     this.applied.add(key);
-    await applyActions(this.world, actions, changes, target);
+    await work();
   }
 
   private forget(): void {

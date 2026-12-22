@@ -112,6 +112,8 @@ export class World {
   canaryPercent = 0;
   private stable: Fleet;
   private canary: Fleet | null = null;
+  /** The version from before a completed rollout, kept so it can be brought back. */
+  private previous: Fleet | null = null;
   private cores = new Slots(this.clock, DB_CORES);
   private bankFactor = 1;
 
@@ -199,12 +201,17 @@ export class World {
 
   /** The new version takes over completely. */
   promoteCanary(): void {
-    if (this.canary) this.stable = this.canary;
+    if (!this.canary) return;
+    this.previous = this.stable;
+    this.stable = this.canary;
     this.canary = null;
     this.canaryPercent = 0;
   }
 
-  dropCanary(): void {
+  /** Everyone goes back to the version from before the rollout, wherever it had got to. */
+  undoRollout(): void {
+    if (this.previous) this.stable = this.previous;
+    this.previous = null;
     this.canary = null;
     this.canaryPercent = 0;
   }
