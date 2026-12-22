@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { toView } from "../src/core/engine/view";
 import type { IncidentView, JournalRow } from "../src/core/types";
-import { lastReady, nextBeat, toldSoFar, toScenes } from "../src/lib/story";
+import { attemptsOf, lastReady, nextBeat, toldSoFar, toScenes } from "../src/lib/story";
 
 const sample = JSON.parse(readFileSync(new URL("../public/sample-history.json", import.meta.url), "utf8")) as { rows: JournalRow[] };
 const rowsOf = (id: string) => sample.rows.filter((r) => r.incidentId === id);
@@ -78,5 +78,13 @@ describe("a story", () => {
     expect(scenes).toContain("theories:2");
     expect(scenes).toContain("proof");
     expect(scenes.indexOf("theories:2")).toBeLessThan(scenes.indexOf("proof"));
+  });
+
+  test("a fix that did not heal the copies is told before the one that did", () => {
+    const tries = attemptsOf(view("FL-7"));
+    expect(tries.map((t) => [t.copies.length, t.test?.healthy])).toEqual([[3, false], [3, true]]);
+    expect(tries[0]!.copies.some((c) => c.result?.failed)).toBe(true);
+    // One beat to choose, then the change, each copy and the result for both.
+    expect(toScenes(view("FL-7")).find((s) => s.kind === "repair")!.beats).toHaveLength(1 + 5 + 5);
   });
 });

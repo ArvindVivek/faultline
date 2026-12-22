@@ -4,16 +4,16 @@ import { Check, ChevronRight, Database, FlaskConical, GitCommitHorizontal, Landm
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { AgentId, Change, ChangeOp, IncidentView, NodeId, Repair, RunResult, TheoryView, ToolCall } from "@/core/types";
+import { MAX_P95_MS } from "@/core/shop/health";
 import { counterExpectsFailure, counterHolds } from "@/core/verdict";
 import { callName, callResult, countDiff, repairFiles } from "@/lib/evidence";
 import { useFaultline } from "@/lib/faultline-context";
 import { AGENT_INFO, brokenNode, changeKind, ERROR_LABEL, NODE_LABEL, nodeState, pct, plural, ROUTE_LABEL, shortHash, SOURCE_INFO, speed, suspectTitle, symptom, withNames } from "@/lib/format";
-import { armsOf, countersOf, isTrimmed, runsOf, type Scene } from "@/lib/story";
-import { RunTrace } from "../charts";
+import { armsOf, attemptsOf, countersOf, isTrimmed, runsOf, type Scene } from "@/lib/story";
 import { Panel, PullRequest, ToolResult, type CheckRow } from "../evidence/evidence";
 import { Explained } from "../explained";
 import { cx, StatusIcon, StatusText, Tag } from "../ui";
-import { traceMax } from "./experiment-grid";
+import { CopyTrace } from "./experiment-grid";
 import { BlockedRows, EvidenceChips } from "./investigators";
 import { DecisionButtons, Rollout } from "./repair";
 import { counterName } from "./run-dialog";
@@ -128,13 +128,13 @@ function Outcome({ status, children }: { status: "ok" | "fail" | "neutral"; chil
 export function measured(run: RunResult): string {
   const f = run.fingerprint;
   if (!run.failed || !f) return "no failure";
-  return f.kind === "slow" ? speed(f.p95) : `${f.error ?? "errors"} ${pct(f.errorRate)}`;
+  return f.kind === "slow" ? `${speed(f.p95)}, limit ${MAX_P95_MS} ms` : `${f.error ?? "errors"} ${pct(f.errorRate)}`;
 }
 
 function Mini({ run, view }: { run: RunResult; view: IncidentView }) {
   return (
     <span className="block h-7 w-full min-w-10 rounded-sm bg-canvas px-1 py-1">
-      <RunTrace run={run} kind={view.facts.fingerprint.kind} max={traceMax(view)} className="size-full" />
+      <CopyTrace run={run} view={view} className="size-full" />
     </span>
   );
 }
@@ -343,7 +343,7 @@ const measuredLive = (view: IncidentView) => {
 /** What is done to the copies, what must happen if the suspect is the cause, and what each result means. */
 const ARM: Record<"fixed" | "isolation" | "putback" | "unrelated", { one: string; two: string; want: "healthy" | "fails"; good: string; bad: string }> = {
   fixed: { one: "Leave it out", two: "Leave both out", want: "healthy", good: "The failure is gone", bad: "Still fails without it" },
-  isolation: { one: "Only this change", two: "Only these two", want: "fails", good: "Enough to cause the failure", bad: "Does no harm by itself" },
+  isolation: { one: "Only this change", two: "Only these two", want: "fails", good: "Breaks the shop without any help", bad: "Does no harm by itself" },
   putback: { one: "Put it back", two: "Put both back", want: "fails", good: "The failure returns", bad: "The failure does not return" },
   unrelated: { one: "Harmless change and restart", two: "Harmless change and restart", want: "fails", good: "A restart is not a cure", bad: "A restart alone cures it" },
 };
@@ -353,7 +353,7 @@ function ResultRow({ name, note, want, runs, view }: { name: ReactNode; note: Re
   const agrees = runs.length > 0 && failed === (want === "fails" ? runs.length : 0);
   const worst = runs.find((r) => r.failed);
   return (
-    <li className="line-in grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 px-3 py-2.5 text-xs sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_150px]">
+    <li className="line-in grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 px-3 py-2.5 text-xs sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_164px]">
       <span className="min-w-0">
         <span className="block text-sm font-medium [overflow-wrap:anywhere]">{name}</span>
         <span className="text-ink-3">Expected: {want === "fails" ? "still fails" : "healthy"}</span>
@@ -379,7 +379,7 @@ function Test({ view, scene, beat }: StepProps) {
   const next = arms[beat];
   return (
     <>
-      <Panel icon={<FlaskConical size={13} />} title="Experiments, three copies each" meta="same recorded requests">
+      <Panel icon={<FlaskConical size={13} />} title="Three copies each" meta="same requests, side by side">
         <ol className="divide-y">
           {arms.slice(0, beat).map((arm) => {
             const runs = runsOf(view, t, arm).flatMap((r) => (r.result ? [r.result] : []));
@@ -474,6 +474,13 @@ function Proof({ view, scene, beat }: StepProps) {
 
 // ---------------------------------------------------------------- build the fix, review, deploy
 
+/** The risk in words that fit every part. The engine's own line for a mix only describes the part that goes back. */
+function riskWords(r: Repair): string {
+  const adds = r.actions.some((a) => a.t === "set");
+  const undoes = r.actions.some((a) => a.t !== "set");
+  return r.risk === "low" && adds && undoes ? "One part returns to what the shop was healthy with. The other part is new, but only adds room. Both can be tried on a few shoppers first." : r.riskReason;
+}
+
 /** The repair as a pull request. `tests` is how many of its copies may be shown as finished. */
 export function FixRequest({ view, repair, tests, typed = false, state }: { view: IncidentView; repair: Repair; tests: number; typed?: boolean; state: "draft" | "open" | "merged" | "closed" }) {
   const copies = view.runs.filter((x) => x.spec.arm === "repair" && x.spec.id.startsWith(`repair:${repair.id}:`));
@@ -498,11 +505,11 @@ export function FixRequest({ view, repair, tests, typed = false, state }: { view
       footer={
         <dl className="grid gap-x-6 gap-y-1.5 text-xs text-ink-2 sm:grid-cols-[76px_1fr]">
           <dt className="text-ink-3">Risk</dt>
-          <dd>{repair.risk === "high" ? "High. " : "Low. "}{repair.riskReason}</dd>
+          <dd>{repair.risk === "high" ? "High. " : "Low. "}{riskWords(repair)}</dd>
           <dt className="text-ink-3">To undo</dt>
           <dd><Explained text={repair.undo} /></dd>
           <dt className="text-ink-3">Recorded</dt>
-          <dd>{row && <>Journal entry <span className="num">{shortHash(row.hash)}</span>. </>}The shop is simulated, so the change is applied to it directly and not sent to GitHub.</dd>
+          <dd>{row ? <>Journal entry <span className="num">{shortHash(row.hash)}</span>. The shop is simulated, so the change is applied to it directly and not sent to GitHub.</> : "Only tried on copies. It never reached the live shop."}</dd>
         </dl>
       }
     />
@@ -512,11 +519,24 @@ export function FixRequest({ view, repair, tests, typed = false, state }: { view
 function BuildFix({ view, beat, scene }: StepProps) {
   const r = view.repair;
   if (!r || beat === 0) return <Working>Comparing ways to undo the cause</Working>;
-  const last = beat >= scene.beats.length - 1;
+  const tries = attemptsOf(view);
+  // Every try has its own beats: the change, each copy, the result.
+  const starts = tries.map((_, i) => 1 + tries.slice(0, i).reduce((n, t) => n + t.copies.length + 2, 0));
+  const over = beat >= scene.beats.length - 1;
   return (
     <>
-      <FixRequest view={view} repair={r} tests={beat - 1} typed={!last} state={last ? "open" : "draft"} />
-      {last && view.repairTest && <Outcome status={view.repairTest.healthy ? "ok" : "fail"}>{view.repairTest.note}</Outcome>}
+      {tries.map((t, i) => {
+        const at = beat - starts[i]!;
+        if (at < 0) return null;
+        const last = over || at >= t.copies.length + 1;
+        return (
+          <div key={t.repair.id} className="space-y-3">
+            {tries.length > 1 && <p className="text-xs font-medium text-ink-2">Fix {i + 1}{last && t.test && !t.test.healthy ? ", rejected" : ""}</p>}
+            <FixRequest view={view} repair={t.repair} tests={last ? t.copies.length : at} typed={!last} state={!last ? "draft" : t.test?.healthy === false ? "closed" : "open"} />
+            {last && t.test && <Outcome status={t.test.healthy ? "ok" : "fail"}>{t.test.note}</Outcome>}
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -525,7 +545,7 @@ function Approve({ view }: StepProps) {
   const { approve, decline, engine } = useFaultline();
   const r = view.repair!;
   if (view.approval !== "waiting")
-    return <p className="max-w-[68ch] text-sm text-ink-2">{view.approval === "declined" ? "The proven cause and the tested fix stay in this record." : view.approval === "approved" ? view.approvalReason : r.riskReason}</p>;
+    return <p className="max-w-[68ch] text-sm text-ink-2">{view.approval === "declined" ? "The proven cause and the tested fix stay in this record." : view.approval === "approved" ? view.approvalReason : riskWords(r)}</p>;
   return (
     <div className="rounded-lg border border-wait-line bg-wait-soft px-4 py-4">
       <p className="text-base font-medium"><Explained text={r.title} /></p>

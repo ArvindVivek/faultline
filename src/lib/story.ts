@@ -57,6 +57,20 @@ export const armsOf = (view: IncidentView, theory: TheoryView) =>
 
 export const countersOf = (view: IncidentView, theory: TheoryView) => runsOf(view, theory, "counter").filter((r) => r.spec.suspects.length > 0);
 
+/**
+ * Every repair that was tried on failing copies, in order. The engine writes "chosen" only for the one
+ * that worked, which is `view.repair`. A rejected one is known by its test and the list it came from.
+ */
+export function attemptsOf(view: IncidentView) {
+  if (!view.repair) return [];
+  const tests = view.rows.flatMap(({ event: e }) => (e.type === "repair_tested" ? [e] : []));
+  const rejected = tests.filter((e) => !e.healthy).flatMap((e) => view.repairOptions.filter((o) => o.id === e.repairId));
+  return [...rejected.filter((r) => r.id !== view.repair!.id), view.repair].map((repair) => {
+    const test = tests.find((e) => e.repairId === repair.id);
+    return { repair, copies: view.runs.filter((r) => r.spec.arm === "repair" && r.spec.id.startsWith(`repair:${repair.id}:`)), test: test ? { healthy: test.healthy, note: test.note } : null };
+  });
+}
+
 export function toScenes(view: IncidentView): Scene[] {
   const scenes: Scene[] = [];
   const add = (s: Scene) => void scenes.push(s);
@@ -115,8 +129,8 @@ export function toScenes(view: IncidentView): Scene[] {
     if (!view.theories.some((t) => t.verdict?.status === "proven")) return;
 
     if (view.repair) {
-      const copies = view.runs.filter((r) => r.spec.arm === "repair" && r.spec.id.startsWith(`repair:${view.repair!.id}:`));
-      add({ id: "repair", kind: "repair", step: "repair", beats: [beat(MS.think), beat(MS.diff), ...copies.map((c) => beat(MS.copy, !!c.result)), beat(MS.verdict, view.repairTest !== null)] });
+      const tries = attemptsOf(view).flatMap((t) => [beat(MS.diff), ...t.copies.map((c) => beat(MS.copy, !!c.result)), beat(MS.verdict, t.test !== null)]);
+      add({ id: "repair", kind: "repair", step: "repair", beats: [beat(MS.think), ...tries] });
     } else if (view.agents.fixer && !closed) add({ id: "repair", kind: "repair", step: "repair", beats: [beat(MS.think), beat(MS.diff, false)] });
     if (view.approval === null) return;
     add({ id: "approve", kind: "approve", step: "repair", beats: [beat(4200), beat(2600, view.approval !== "waiting")] });
@@ -201,6 +215,11 @@ export function timesOf(view: IncidentView): Map<string, { from: number; to: num
 
 /** The incident as far as its story has been told, so no other page gives away the ending. */
 export function toldSoFar(view: IncidentView, scene: number): IncidentView {
+  return { ...toView(rowsTold(view, scene))!, rows: view.rows };
+}
+
+/** The journal rows behind the steps up to this one, in the order they are told. */
+export function rowsTold(view: IncidentView, scene: number): JournalRow[] {
   const place = new Map(toScenes(view).map((s, i) => [s.id, i]));
   const kept: { row: JournalRow; at: number }[] = [];
   for (const row of view.rows) {
@@ -209,7 +228,7 @@ export function toldSoFar(view: IncidentView, scene: number): IncidentView {
     if (at <= scene) kept.push({ row, at });
   }
   kept.sort((a, b) => a.at - b.at || a.row.seq - b.row.seq);
-  return { ...toView(kept.map((k) => k.row))!, rows: view.rows };
+  return kept.map((k) => k.row);
 }
 
 // ---------------------------------------------------------------- the playhead

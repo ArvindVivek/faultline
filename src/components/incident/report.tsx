@@ -4,8 +4,8 @@ import { Check, Play, UserX } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { IncidentView } from "@/core/types";
 import { readDiff } from "@/lib/evidence";
-import { changeKind, clock, day, NODE_LABEL, pct, plural, provenTheory, ROUTE_LABEL, speed, symptom, withNames } from "@/lib/format";
-import { toScenes } from "@/lib/story";
+import { changeKind, clock, day, NODE_LABEL, pct, plural, provenTheory, ROUTE_LABEL, sameSet, speed, symptom, withNames } from "@/lib/format";
+import { attemptsOf, toScenes } from "@/lib/story";
 import { storyStore } from "@/lib/story-store";
 import { brokeAt, RunTrace } from "../charts";
 import { CodeDiff, Panel } from "../evidence/evidence";
@@ -19,7 +19,7 @@ import { Properties } from "./properties";
 import { Rollout } from "./repair";
 import { Skeptic } from "./skeptic";
 import { StepList } from "./step-list";
-import { ChangeIcon, FixRequest, proofChecks } from "./steps";
+import { ChangeIcon, FixRequest, measured, proofChecks } from "./steps";
 import { Timeline } from "./timeline";
 
 type Tab = "overview" | "steps" | "fix" | "tests" | "record";
@@ -103,7 +103,7 @@ function Overview({ view }: { view: IncidentView }) {
   return (
     <>
       <Block label="Cause" title={cause.length === 0 ? "No cause was proven" : cause.length === 1 ? "Root cause" : "Root cause: two changes together"}>
-        <p className="mb-4 max-w-[70ch] text-base text-ink-2">{proven ? withNames(proven.claim, facts.changes) : <Explained text={view.summary ?? ""} />}</p>
+        {proven ? <Measured view={view} suspects={proven.suspects} /> : <p className="mb-4 max-w-[70ch] text-base text-ink-2"><Explained text={view.summary ?? ""} /></p>}
         <div className="space-y-3">
           {cause.map((c) => (
             <div key={c.id}>
@@ -116,6 +116,7 @@ function Overview({ view }: { view: IncidentView }) {
             </div>
           ))}
         </div>
+        {proven && <p className="mt-3 max-w-[76ch] text-sm text-ink-2"><span className="text-ink-3">Theory before testing:</span> {withNames(proven.claim, facts.changes)}</p>}
       </Block>
 
       {proven && (
@@ -161,11 +162,45 @@ function Overview({ view }: { view: IncidentView }) {
   );
 }
 
+/** What the copies did with none, one or all of the suspects in them. Only measurements, no guess. */
+function Measured({ view, suspects }: { view: IncidentView; suspects: string[] }) {
+  const did = (arm: "fixed" | "isolation", ids: string[]) => view.runs.flatMap((r) => (r.result && r.spec.arm === arm && sameSet(r.spec.suspects, ids) ? [r.result] : []));
+  const title = (id: string) => view.facts.changes.find((c) => c.id === id)?.title ?? id;
+  const rows = [
+    { name: suspects.length > 1 ? "Without both changes" : "Without this change", runs: did("fixed", suspects) },
+    ...(suspects.length > 1 ? suspects.map((id) => ({ name: `Only: ${title(id)}`, runs: did("isolation", [id]) })) : []),
+    { name: suspects.length > 1 ? "Only these two" : "Only this change", runs: did("isolation", suspects) },
+  ].filter((r) => r.runs.length > 0);
+  return (
+    <Panel title="What the copies did" meta="worst of three copies" className="mb-4">
+      <ul className="divide-y">
+        {rows.map((r) => {
+          const bad = r.runs.filter((x) => x.failed).sort((a, b) => (b.fingerprint?.errorRate ?? 0) - (a.fingerprint?.errorRate ?? 0) || (b.fingerprint?.p95 ?? 0) - (a.fingerprint?.p95 ?? 0));
+          return (
+            <li key={r.name} className="flex min-h-9 items-center gap-3 px-3.5 py-1.5 text-sm">
+              <span className="min-w-0 flex-1"><Explained text={r.name} /></span>
+              <span className={cx("num shrink-0 text-xs", bad[0] ? "text-fail" : "text-ok")}>{bad[0] ? measured(bad[0]) : "healthy"}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
+}
+
 function Fix({ view }: { view: IncidentView }) {
   const state = view.outcome === "resolved" ? "merged" : view.approval === "declined" || view.rolledBack ? "closed" : "open";
+  const rejected = attemptsOf(view).filter((t) => t.repair.id !== view.repair!.id);
   return (
     <div className="space-y-8">
       <FixRequest view={view} repair={view.repair!} tests={99} state={state} />
+      {rejected.map((t) => (
+        <section key={t.repair.id} aria-label="Rejected fix">
+          <h2 className="mb-1 text-base">Tried first and rejected</h2>
+          <p className="mb-3 text-sm text-ink-2">{t.test?.note}</p>
+          <FixRequest view={view} repair={t.repair} tests={99} state="closed" />
+        </section>
+      ))}
       <section aria-label="Rollout">
         <h2 className="mb-3 text-base">Rollout to the live shop</h2>
         <Rollout view={view} running={false} />
