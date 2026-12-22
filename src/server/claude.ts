@@ -13,10 +13,10 @@ const PRICE = {
 /** Covers thinking as well as the answer. Answers are a few short sentences. */
 const MAX_TOKENS = { "claude-haiku-5-5": 4000, "claude-opus-5-6": 3000 } as const;
 
-/** Plain text is near 4 characters a token, so 2.5 is generous. Anything else is counted as a token per byte. */
+/** Words are near 4 characters a token, so 2.5 is generous. Digits, symbols and other scripts count one token per byte. */
 const mostTokens = (text: string) => {
-  const plain = text.replace(/[^\x20-\x7e]/g, "").length;
-  return plain / 2.5 + (Buffer.byteLength(text) - plain);
+  const words = text.replace(/[^A-Za-z ]/g, "").length;
+  return words / 2.5 + (Buffer.byteLength(text) - words);
 };
 
 export function worstCaseUsd(step: StepId, input: string): number {
