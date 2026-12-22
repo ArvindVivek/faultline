@@ -4,13 +4,14 @@ import { Info, X, Zap } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { Change, LiveTick } from "@/core/types";
-import { useFaultline } from "@/lib/faultline-context";
+import { useFaultline, useStory } from "@/lib/faultline-context";
 import { changeKind, ERROR_LABEL, NODE_LABEL, ROUTE_LABEL, shopSentence, shopTime, speed } from "@/lib/format";
 import { Explained } from "../explained";
 import { BootNote } from "../shell";
 import { useShell } from "../shell-context";
 import { Button, buttonClass, cx, Id, Kbd, Skeleton, StatusIcon, Tag } from "../ui";
 import { RouteRows } from "./route-rows";
+import { Alarm, brokenNode } from "./alarm";
 import { ServiceMap } from "./service-map";
 
 /** News from the engine that is not an incident. It leaves when closed, or when the next outage starts. */
@@ -31,8 +32,12 @@ function Notice({ text }: { text: string }) {
 export function LivePage() {
   const { tick, breaking, status, statusNote, active } = useFaultline();
   const { openBreak } = useShell();
+  const { story, full } = useStory();
+  // The alarm is news until its investigation has been opened.
+  const fresh = active && story.id !== active.id ? (full.find((v) => v.id === active.id) ?? null) : null;
   return (
     <>
+      {fresh ? <Alarm key={fresh.id} view={fresh} /> :
       <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b px-4 py-4 sm:px-6">
         <div className="min-h-[50px] min-w-0">
           {tick ? (
@@ -62,7 +67,7 @@ export function LivePage() {
         </div>
         {active ? (
           <Link href={`/app/incidents/${active.id}`} className={buttonClass("primary", "lg")}>
-            Open incident {active.id}
+            Continue the investigation
           </Link>
         ) : (
           <Button look="primary" size="lg" onClick={openBreak} disabled={status !== "ready" || breaking}>
@@ -71,13 +76,13 @@ export function LivePage() {
             {!breaking && <Kbd className="ml-1 border-black/25 bg-transparent! text-canvas! max-md:hidden">B</Kbd>}
           </Button>
         )}
-      </header>
+      </header>}
       {status === "ready" && statusNote && <Notice key={statusNote} text={statusNote} />}
 
       <div className="grid flex-1 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 xl:border-r">
           <section aria-label="Service map" className="border-b">
-            <ServiceMap nodes={tick?.nodes ?? []} gauge={tick?.gauge ?? null} />
+            <ServiceMap nodes={tick?.nodes ?? []} gauge={tick?.gauge ?? null} alarm={active && full[0] ? brokenNode(full[0]) : null} />
             <p className="px-4 pb-3 text-xs text-ink-3 sm:px-6">Times show how long the slowest 5% of requests take. Dots are requests on the move.</p>
           </section>
           <section aria-label="What shoppers can do">

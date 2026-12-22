@@ -6,7 +6,7 @@ import type { Gauge, NodeId, NodeStat } from "@/core/types";
 import { NODE_LABEL, NODE_PLAIN, nodeState, pct, plural, speed, type NodeState } from "@/lib/format";
 import { cx, Skeleton, StatusText } from "../ui";
 
-const ICONS: Record<NodeId, LucideIcon> = {
+export const NODE_ICON: Record<NodeId, LucideIcon> = {
   gateway: DoorOpen,
   cart: ShoppingCart,
   inventory: Boxes,
@@ -94,8 +94,8 @@ function pressure(node: NodeId, gauge: Gauge | null): string | null {
   return null;
 }
 
-function NodeCard({ id, stat, gauge }: { id: NodeId; stat: NodeStat | undefined; gauge: Gauge | null }) {
-  const Icon = ICONS[id];
+function NodeCard({ id, stat, gauge, alarm }: { id: NodeId; stat: NodeStat | undefined; gauge: Gauge | null; alarm: boolean }) {
+  const Icon = NODE_ICON[id];
   const state = stat ? nodeState(stat) : "ok";
   const extra = pressure(id, gauge);
   const [wx, wy] = WIDE[id];
@@ -109,6 +109,12 @@ function NodeCard({ id, stat, gauge }: { id: NodeId; stat: NodeStat | undefined;
         state === "fail" ? "border-fail bg-[color-mix(in_oklab,var(--fail)_9%,var(--panel))]" : state === "slow" ? "border-wait-line bg-panel" : "border-line-strong bg-panel",
       )}
     >
+      {alarm && (
+        <>
+          <span aria-hidden className="ring pointer-events-none absolute inset-0 rounded-lg border-2 border-fail" />
+          <span aria-hidden className="pointer-events-none absolute -inset-5 -z-10 rounded-3xl bg-fail/20 blur-2xl" />
+        </>
+      )}
       <div className="flex items-center gap-2">
         <Icon size={15} strokeWidth={1.9} aria-hidden className={cx("hidden shrink-0 sm:block", state === "fail" ? "text-fail" : state === "slow" ? "text-wait" : "text-ink-3")} />
         <span className="min-w-0 truncate font-semibold">{NODE_LABEL[id]}</span>
@@ -146,7 +152,7 @@ function NodeCard({ id, stat, gauge }: { id: NodeId; stat: NodeStat | undefined;
   );
 }
 
-export function ServiceMap({ nodes, gauge }: { nodes: NodeStat[]; gauge: Gauge | null }) {
+export function ServiceMap({ nodes, gauge, alarm = null }: { nodes: NodeStat[]; gauge: Gauge | null; /** The part the alarm points at. */ alarm?: NodeId | null }) {
   const stats: Partial<Record<NodeId, NodeStat>> = Object.fromEntries(nodes.map((n) => [n.node, n]));
   return (
     <div className="p-3 sm:px-6 sm:py-5">
@@ -154,7 +160,7 @@ export function ServiceMap({ nodes, gauge }: { nodes: NodeStat[]; gauge: Gauge |
         <Edges stats={stats} tall />
         <Edges stats={stats} tall={false} />
         {(Object.keys(WIDE) as NodeId[]).map((id) => (
-          <NodeCard key={id} id={id} stat={stats[id]} gauge={gauge} />
+          <NodeCard key={id} id={id} stat={stats[id]} gauge={gauge} alarm={alarm === id} />
         ))}
       </div>
     </div>
