@@ -48,6 +48,8 @@ class Fleet {
   workers: Slots;
   memoryMb = MEMORY_START_MB;
   downUntil = 0;
+  /** A planned restart holds new requests briefly. Only a crash drops them. */
+  holdUntil = 0;
   /** Bumped on a restart, so a request that outlives its service does not free a new slot. */
   generation = 0;
 
@@ -80,7 +82,7 @@ class Fleet {
     this.generation++;
     if (service === "gateway") {
       this.memoryMb = MEMORY_START_MB;
-      this.downUntil = this.clock.now + RESTART_MS;
+      this.holdUntil = this.clock.now + RESTART_MS;
     } else {
       this.pools[service] = new Slots(this.clock, this.config.settings[service].poolSize);
     }
@@ -260,6 +262,7 @@ export class World {
   }
 
   private async gateway(req: ShopRequest, fleet: Fleet, spans: Span[]): Promise<void> {
+    if (this.clock.now < fleet.holdUntil) await this.clock.sleep(fleet.holdUntil - this.clock.now);
     if (this.clock.now < fleet.downUntil) throw new Failure("RESTARTING", "gateway");
     if (!(await fleet.workers.take(200))) throw new Failure("GATEWAY_BUSY", "gateway");
     const { workers, generation } = fleet;
