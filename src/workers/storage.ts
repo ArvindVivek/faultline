@@ -47,10 +47,20 @@ export const allRows = () => run<JournalRow[]>("rows", "readonly", (s) => s.getA
 export const saveCapture = (id: string, c: Capture) => run("captures", "readwrite", (s) => s.put(c, id));
 export const loadCapture = (id: string) => run<Capture | undefined>("captures", "readonly", (s) => s.get(id));
 
-/** Puts back the sample history: real runs made earlier, for a visitor who has none of their own. */
+/**
+ * Puts back the sample history: real runs made earlier, for a visitor who has none of their own.
+ * All of it goes in at once. A second tab that saw half an incident would take it for an open one.
+ */
 export async function saveHistory(h: { rows: JournalRow[]; memory: MemoryItem[] }): Promise<void> {
-  for (const row of h.rows) await run("rows", "readwrite", (s) => s.put(row));
-  for (const item of h.memory) await run("memory", "readwrite", (s) => s.put(item));
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(["rows", "memory"], "readwrite");
+    for (const row of h.rows) tx.objectStore("rows").put(row);
+    for (const item of h.memory) tx.objectStore("memory").put(item);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
 }
 
 export async function clearAll(): Promise<void> {

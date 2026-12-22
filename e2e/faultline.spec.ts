@@ -151,6 +151,15 @@ test("a first visit has past incidents to read, replay and put back", async ({ p
   expect(seen).toEqual({ problems: [], liveCalls: [] });
 });
 
+test("three tabs opened at once on a first visit all find closed incidents", async ({ context }) => {
+  const pages = await Promise.all([context.newPage(), context.newPage(), context.newPage()]);
+  const seen = pages.map(watch);
+  await Promise.all(pages.map((p) => p.goto("/app/incidents")));
+  for (const p of pages) await expect(p.getByText("Resolved", { exact: true }).filter({ visible: true })).toHaveCount(6);
+  await pages[0]!.waitForTimeout(3000);
+  expect(seen.flatMap((s) => s.problems)).toEqual([]);
+});
+
 for (const path of ["/", "/app", "/app/incidents", "/app/incidents/FL-7", "/app/memory", "/app/practice", "/app/how-it-works"]) {
   test(`${path} fits a phone with no sideways scrolling`, async ({ page }) => {
     const seen = watch(page);
