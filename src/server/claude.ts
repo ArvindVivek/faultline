@@ -1,0 +1,50 @@
+import "server-only";
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { MODELS, STEPS, type StepId } from "@/agents/contracts";
+import { PROMPTS } from "@/agents/prompts";
+
+/** Dollars per million tokens, from Anthropic's price list in December 2026. */
+const PRICE = {
+  "claude-haiku-5-5": { in: 0.1, out: 0.5 },
+  "claude-opus-5-6": { in: 4, out: 20 },
+} as const;
+
+/** Covers thinking as well as the answer. Answers are a few short sentences. */
+const MAX_TOKENS = { "claude-haiku-5-5": 4000, "claude-opus-5-6": 3000 } as const;
+
+export function worstCaseUsd(step: StepId, inputChars: number): number {
+  const model = MODELS[STEPS[step].agent];
+  const tokensIn = (inputChars + PROMPTS[step].length) / 2.5 + 1000; // generous: real text is nearer 4 characters a token
+  return (tokensIn * PRICE[model].in + MAX_TOKENS[model] * PRICE[model].out) / 1e6;
+}
+
+export interface Asked {
+  output: unknown; // null when Claude declined or the answer did not fit
+  usd: number;
+}
+
+export async function askClaude(step: StepId, input: string): Promise<Asked> {
+  const model = MODELS[STEPS[step].agent];
+  const client = new Anthropic({ timeout: 40_000, maxRetries: 1 });
+  const res = await client.messages.create({
+    model,
+    max_tokens: MAX_TOKENS[model],
+    system: PROMPTS[step],
+    messages: [{ role: "user", content: input }],
+    output_config: { effort: "low", format: zodOutputFormat(STEPS[step].schema) },
+  });
+  const usd = (res.usage.input_tokens * PRICE[model].in + res.usage.output_tokens * PRICE[model].out) / 1e6;
+  if (res.stop_reason !== "end_turn") return { output: null, usd };
+  const text = res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+  const parsed = STEPS[step].schema.safeParse(safeJson(text));
+  return { output: parsed.success ? parsed.data : null, usd };
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
