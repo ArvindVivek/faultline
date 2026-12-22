@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useFaultline } from "@/lib/faultline-context";
 import { day, ERROR_LABEL, NODE_LABEL, plural, symptom } from "@/lib/format";
+import { Explained } from "./explained";
 import { RowsSkeleton } from "./shell";
 import { Button, Dialog, Empty, PageHead, StatusIcon } from "./ui";
 
@@ -51,12 +52,16 @@ export function MemoryPage() {
               <Fact name="This was the cause">
                 {m.cause.map((c, i) => (
                   <span key={i} className="block">
-                    <span className="font-medium break-words">{c.detail}</span> <span className="text-ink-2">in {NODE_LABEL[c.service]}</span>
+                    <span className="font-medium break-words">
+                      <Explained text={c.detail} />
+                    </span> <span className="text-ink-2">in {NODE_LABEL[c.service]}</span>
                   </span>
                 ))}
               </Fact>
               <Fact name="This repaired it">
-                <span className="font-medium">{m.repairTitle}</span>
+                <span className="font-medium">
+                  <Explained text={m.repairTitle} />
+                </span>
                 <span className="block text-xs text-ink-3">
                   Seen {plural(m.timesSeen, "time")}, last on {day(m.learnedAtWall)} in{" "}
                   {known.has(m.incidentId) ? (

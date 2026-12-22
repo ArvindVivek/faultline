@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { AGENTS } from "@/core/types";
 import { Contents } from "@/components/docs/contents";
 import { FlowDiagram } from "@/components/docs/flow-diagram";
+import { REAL_EXAMPLE } from "@/components/example/real";
 import { FourCopies } from "@/components/landing/four-copies";
 import { AGENT_INFO, SOURCE_INFO } from "@/lib/format";
 
@@ -22,7 +23,9 @@ const TOPICS = [
   { id: "real", title: "What is real" },
 ];
 
-const CANNOT: Record<(typeof AGENTS)[number], string> = {
+/** The Lead's second look is the same agent, so it has no row of its own. */
+const ROWS = AGENTS.filter((a) => a !== "lead_revised");
+const CANNOT: Record<(typeof ROWS)[number], string> = {
   traces: "Change anything, or read text typed by customers",
   data: "Change anything, or run its own queries",
   changes: "Change anything, or name a change that never happened",
@@ -55,7 +58,7 @@ export default async function HowItWorks() {
         </Topic>
 
         <Topic id="who" title="Who does what">
-          <p>Six AI agents each have one narrow job. They answer with ids and short text, and code checks every id before it is used.</p>
+          <p>Six AI agents each have one narrow job. If no first theory holds, the Lead gets a second look at the results. They answer with ids and short text, and code checks every id before it is used.</p>
           <div className="scroll-quiet overflow-x-auto" tabIndex={0} role="region" aria-label="What each agent does">
             <table className="w-full min-w-[560px] text-left text-sm">
               <thead>
@@ -72,7 +75,7 @@ export default async function HowItWorks() {
                 </tr>
               </thead>
               <tbody>
-                {AGENTS.map((a) => (
+                {ROWS.map((a) => (
                   <tr key={a} className="border-b align-top">
                     <th scope="row" className="py-2.5 pr-4 font-medium whitespace-nowrap">
                       {AGENT_INFO[a].name}
@@ -97,7 +100,7 @@ export default async function HowItWorks() {
 
         <Topic id="proof" title="The proof">
           <p>For each suspect, the same recorded requests are sent to different copies of the shop. Every test runs three times.</p>
-          <FourCopies />
+          {REAL_EXAMPLE && <FourCopies view={REAL_EXAMPLE} />}
           <p>One more test asks if the suspect can break a healthy shop on its own. If it cannot, it needed help from something else, and code looks for two changes that only do harm together.</p>
         </Topic>
 

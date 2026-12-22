@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import type { ArmKind, IncidentView, RunSpec, TheoryView } from "@/core/types";
-import { ARM_INFO, changeTitle, duration, ERROR_LABEL, pct, speed, symptom } from "@/lib/format";
+import { ARM_INFO, changeTime, changeTitle, duration, ERROR_LABEL, pct, speed, symptom } from "@/lib/format";
 import { LineChart } from "../charts";
+import { Explained } from "../explained";
 import { cx, Dialog, DialogHead, Id, StatusIcon, StatusText } from "../ui";
 
 export interface RunPick {
@@ -37,7 +38,8 @@ function Body({ pick, view, max, onClose }: { pick: RunPick; view: IncidentView;
   const arm = ARM_INFO[pick.arm];
   const result = run.result;
   const slow = view.facts.fingerprint.kind === "slow";
-  const half = result?.midFailed === undefined ? undefined : result.series[Math.floor(result.series.length / 2)]?.at;
+  const changed = result ? changeTime(result) : undefined;
+  const length = result ? (result.series.at(-1)?.at ?? 0) - (result.series[0]?.at ?? 0) : 0;
   const worstSpeed = result ? Math.max(400, ...result.series.map((s) => s.p95)) : 0;
   const { changes } = view.facts;
 
@@ -75,15 +77,15 @@ function Body({ pick, view, max, onClose }: { pick: RunPick; view: IncidentView;
               </p>
             </div>
             <LineChart
-              title="Requests failing"
+              title="Requests failing, all pages"
               points={result.series.map((s) => ({ at: s.at, v: s.errorRate }))}
               max={slow ? 1 : max}
               format={pct}
-              tone={result.failed && !slow ? "fail" : "ok"}
-              split={half}
+              tone={!result.failed ? "ok" : slow ? "plain" : "fail"}
+              split={changed}
               splitLabel={pick.arm === "putback" ? "Put back here" : pick.arm === "repair" ? "Repaired here" : "Changed here"}
             />
-            <LineChart title="Speed, slowest 5% of requests" points={result.series.map((s) => ({ at: s.at, v: s.p95 }))} max={worstSpeed} format={speed} tone={result.failed && slow ? "fail" : "ok"} split={half} splitLabel="" />
+            <LineChart title="Speed of the slowest 5%, all pages" points={result.series.map((s) => ({ at: s.at, v: s.p95 }))} max={worstSpeed} format={speed} tone={!result.failed ? "ok" : slow ? "fail" : "plain"} split={changed} splitLabel="" />
           </>
         ) : (
           <p className="flex items-center gap-2 text-ink-2">
@@ -96,12 +98,13 @@ function Body({ pick, view, max, onClose }: { pick: RunPick; view: IncidentView;
               ? "Nothing"
               : run.spec.omit.map((o) => (
                   <span key={o} className="block">
-                    <Id>{o}</Id> {changeTitle(changes, o)}
+                    <Id>{o}</Id> <Explained text={changeTitle(changes, o)} />
                   </span>
                 ))}
           </Row>
           <Row name="Traffic">{run.spec.variant === 0 ? "The exact recorded requests" : run.spec.variant >= 100 ? "Different shoppers, just as busy" : "The recorded requests, arriving at slightly different moments"}</Row>
           {result && <Row name="Requests replayed">{result.requests.toLocaleString("en-US")}</Row>}
+          {result && length > 0 && <Row name="Shop time">{duration(length)}{result.failed ? ". A copy stops once it fails." : ""}</Row>}
           {result && <Row name="Took">{duration(result.wallMs)}</Row>}
           <Row name="Id">
             <Id className="break-all">{run.spec.id}</Id>

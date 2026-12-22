@@ -104,11 +104,40 @@ export const ERROR_LABEL: Record<ErrorCode, string> = {
   GATEWAY_TIMEOUT: "Gateway gave up waiting",
 };
 
+/** One plain line for every code that agents, settings and queries bring onto the screen. */
+export const GLOSSARY: Record<string, string> = {
+  POOL_TIMEOUT: "The request waited for a free database connection, got none in time and failed.",
+  TOTAL_MISMATCH: "The order total did not match the sum of its items, so the order was refused.",
+  BANK_TIMEOUT: "Payments stopped waiting for the bank before it answered.",
+  OUT_OF_MEMORY: "The service used up all its memory and crashed.",
+  RESTARTING: "The service was starting again and could not answer yet.",
+  GATEWAY_BUSY: "The front door was already handling as many requests as it can.",
+  GATEWAY_TIMEOUT: "The front door waited too long for an answer and gave up.",
+  bankTimeoutMs: "How long payments waits for the bank, in milliseconds. 1000 is one second.",
+  poolSize: "How many database connections one service may use at the same time.",
+  poolWaitMs: "How long a request may wait for a free database connection, in milliseconds.",
+  timeoutMs: "How long the front door waits for an answer, in milliseconds.",
+  logLevel: "How much detail a service writes in its log. Shoppers never notice it.",
+  expectedCents: "What the order should cost, in cents.",
+  add_to_cart: "The step where a shopper puts an item in the cart.",
+  units_sold: "A database query. It adds up how many of one item were sold.",
+  items_in_category: "A database query. It finds the products of one category.",
+  stock_for_items: "A database query. It looks up how many of each item are left.",
+  prices_for_items: "A database query. It looks up what each item costs.",
+  coupon_is_valid: "A database query. It checks if a coupon can be used.",
+  insert_cart_item: "A database query. It saves one item in a cart.",
+  insert_order: "A database query. It saves a paid order.",
+  order_lines: "The database table that lists every item ever ordered.",
+  order_lines_item_idx: "An index: a shortcut that lets the database find sales of one item without reading them all.",
+  "0042_tidy_indexes": "A database clean-up that removes a shortcut called an index.",
+};
+
 export const AGENT_INFO: Record<AgentId, { name: string; job: string }> = {
   traces: { name: "Request investigator", job: "Follows slow and failed requests from service to service." },
   data: { name: "Database investigator", job: "Looks at queries, connections and how much Postgres had to read." },
   changes: { name: "Change investigator", job: "Reads every deploy and setting change before the alarm." },
   lead: { name: "Lead", job: "Turns the findings into at most three theories." },
+  lead_revised: { name: "Lead, second look", job: "If no theory holds, reads what every copy did and suggests other causes." },
   skeptic: { name: "Skeptic", job: "Tries to break the winning theory with extra tests." },
   fixer: { name: "Fixer", job: "Suggests repairs for the proven cause." },
 };
@@ -248,6 +277,14 @@ export function runsFor(v: IncidentView, theory: TheoryView, arm: ArmKind): RunS
   return v.runs.filter((r) => r.spec.arm === arm && (r.spec.suspects.length === 0 || sameSet(r.spec.suspects, theory.suspects)));
 }
 
+/**
+ * When something was changed in a running copy, in shop time. Incidents saved by older builds only
+ * recorded that it happened, and those copies were changed at the half.
+ */
+export function changeTime(run: RunResult): number | undefined {
+  return run.changedAt ?? (run.midFailed === undefined ? undefined : run.series[Math.floor(run.series.length / 2)]?.at);
+}
+
 export type ArmOutcome = "empty" | "running" | "fail" | "healthy" | "mixed";
 
 export function armOutcome(runs: RunSlot[]): ArmOutcome {
@@ -280,6 +317,11 @@ export function invertDiff(diff: string): string {
     .join("\n");
 }
 
+function copyName(spec: RunSpec): string {
+  const who = spec.suspects.length ? ` (${spec.suspects.join(", ")})` : "";
+  return `${ARM_INFO[spec.arm].name}${who}, ${spec.variant >= 100 ? "different shoppers" : `run ${spec.variant + 1}`}`;
+}
+
 export function eventText(e: JournalEvent): string {
   switch (e.type) {
     case "opened":
@@ -295,9 +337,9 @@ export function eventText(e: JournalEvent): string {
     case "theories":
       return `${plural(e.theories.length, "theory", "theories")} written, round ${e.round}`;
     case "run_started":
-      return `Copy started: ${ARM_INFO[e.spec.arm].name}${e.spec.suspects.length ? ` (${e.spec.suspects.join(", ")})` : ""}, run ${e.spec.variant + 1}`;
+      return `Copy started: ${copyName(e.spec)}`;
     case "run_finished":
-      return `Copy ${e.result.failed ? "failed" : "stayed healthy"}: ${ARM_INFO[e.result.spec.arm].name}${e.result.spec.suspects.length ? ` (${e.result.spec.suspects.join(", ")})` : ""}, run ${e.result.spec.variant + 1}`;
+      return `Copy ${e.result.failed ? "failed" : "stayed healthy"}: ${copyName(e.result.spec)}`;
     case "rebuild_checked":
       return e.matches ? "The untouched copy fails the same way as the live shop" : "The untouched copy does not match the live shop";
     case "verdict":

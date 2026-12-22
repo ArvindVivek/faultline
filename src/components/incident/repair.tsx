@@ -4,7 +4,8 @@ import { Check, Hand, Undo2, X } from "lucide-react";
 import { useState } from "react";
 import type { Health, IncidentView, Repair, RepairAction } from "@/core/types";
 import { actionText, invertDiff, pct, ROUTE_LABEL, speed } from "@/lib/format";
-import { RunTrace } from "../charts";
+import { CHANGE_AT, RunTrace } from "../charts";
+import { Explained } from "../explained";
 import { Button, cx, Diff, StatusIcon, StatusText, Tag } from "../ui";
 import { traceMax } from "./experiment-grid";
 import { SourceTag } from "./investigators";
@@ -40,8 +41,12 @@ export function RepairSection({ view }: { view: IncidentView }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <h3 className="text-base font-semibold">{repair.title}</h3>
-          <p className="mt-0.5 max-w-[70ch] text-ink-2">{repair.why}</p>
+          <h3 className="text-base font-semibold">
+            <Explained text={repair.title} />
+          </h3>
+          <p className="mt-0.5 max-w-[70ch] text-ink-2">
+            <Explained text={repair.why} />
+          </p>
         </div>
         <span className="flex flex-wrap gap-1.5">
           <Tag title={repair.riskReason}>{repair.risk === "high" ? "Needs a person" : "Low risk"}</Tag>
@@ -52,12 +57,12 @@ export function RepairSection({ view }: { view: IncidentView }) {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-2">
           {repair.actions.map((a, i) => (
-            <Diff key={i} text={actionDiff(a, view)} label={actionText(a, view.facts.changes)} />
+            <Diff key={i} text={actionDiff(a, view)} label={<Explained text={actionText(a, view.facts.changes)} />} />
           ))}
           <p className="flex items-start gap-2 text-xs text-ink-2">
             <Undo2 size={13} aria-hidden className="mt-0.5 shrink-0 text-ink-3" />
             <span>
-              <span className="text-ink">How to undo it:</span> {repair.undo}
+              <span className="text-ink">How to undo it:</span> <Explained text={repair.undo} />
             </span>
           </p>
         </div>
@@ -76,8 +81,8 @@ export function RepairSection({ view }: { view: IncidentView }) {
                 {c.result && <RunTrace run={c.result} kind={view.facts.fingerprint.kind} max={max} className="size-full" />}
               </span>
             ))}
-            <span className="grid grid-cols-2 text-2xs text-ink-3">
-              <span>Before the repair</span>
+            <span className="flex text-2xs text-ink-3">
+              <span style={{ width: `${CHANGE_AT}%` }}>Before</span>
               <span>Repaired here</span>
             </span>
           </button>
@@ -100,7 +105,10 @@ export function RepairSection({ view }: { view: IncidentView }) {
                 <li key={o.id} className="flex gap-2">
                   <X size={13} aria-hidden className={cx("mt-0.5 shrink-0", tried ? "text-fail" : "text-ink-3")} />
                   <span className="text-ink-2">
-                    <span className="font-medium text-ink">{o.title}.</span> {tried ? tried.note : `${o.why} Not needed.`}
+                    <span className="font-medium text-ink">
+                      <Explained text={o.title} />.
+                    </span>{" "}
+                    <Explained text={tried ? tried.note : `${o.why} Not needed.`} />
                   </span>
                 </li>
               );
@@ -137,7 +145,9 @@ export function Approval({ view, repair, stopped, onApprove, onDecline }: { view
             <h3 className="flex items-center gap-2 text-lg">
               <Hand size={18} aria-hidden className="text-wait" /> This repair needs your approval
             </h3>
-            <p className="mt-1 text-base">{repair.title}</p>
+            <p className="mt-1 text-base">
+              <Explained text={repair.title} />
+            </p>
             <p className="mt-1 text-ink-2">{view.approvalReason}</p>
             <p className="mt-1 text-ink-2">
               {repair.gradual ? "If you approve, it goes to 10% of traffic first and is undone by itself if it does worse." : "If you approve, it applies to everyone at once and the shop is watched right after."}

@@ -3,6 +3,7 @@
 import { ChevronRight, ShieldX } from "lucide-react";
 import type { AgentId, AnswerSource, IncidentView, ToolCall } from "@/core/types";
 import { AGENT_INFO, duration, SOURCE_INFO } from "@/lib/format";
+import { Explained } from "../explained";
 import { cx, Skeleton, StatusIcon, Tag } from "../ui";
 
 const TOOL_LABEL: Record<string, string> = {
@@ -66,12 +67,14 @@ function Investigator({ id, view }: { id: AgentId; view: IncidentView }) {
       <p className="mt-0.5 text-xs text-ink-3">{info.job}</p>
       {answer ? (
         <div className="enter mt-3 flex flex-1 flex-col gap-3">
-          <p className="font-medium">{answer.summary}</p>
+          <p className="font-medium">
+            <Explained text={answer.summary} />
+          </p>
           {answer.findings.length > 0 && (
             <ul className="space-y-3">
               {answer.findings.map((f, i) => (
                 <li key={i} className="text-ink-2">
-                  {f.text}
+                  <Explained text={f.text} />
                   <EvidenceChips ids={f.evidence} />
                 </li>
               ))}

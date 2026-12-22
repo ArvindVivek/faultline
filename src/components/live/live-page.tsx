@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { Change, LiveTick } from "@/core/types";
 import { useFaultline } from "@/lib/faultline-context";
 import { changeKind, ERROR_LABEL, NODE_LABEL, ROUTE_LABEL, shopSentence, shopTime, speed } from "@/lib/format";
+import { Explained } from "../explained";
 import { BootNote } from "../shell";
 import { useShell } from "../shell-context";
 import { Button, buttonClass, cx, Id, Kbd, Skeleton, StatusIcon, Tag } from "../ui";
@@ -117,7 +118,9 @@ function Changes({ changes }: { changes: Change[] | null }) {
           <li key={c.id} className="enter flex items-start gap-3 border-b px-4 py-2.5 last:border-b-0 sm:px-6 xl:px-4">
             <Id className="w-9 shrink-0 pt-px">{shopTime(c.at)}</Id>
             <span className="min-w-0 flex-1">
-              <span className="block font-medium">{c.title}</span>
+              <span className="block font-medium">
+                <Explained text={c.title} />
+              </span>
               <span className="text-xs text-ink-2">{NODE_LABEL[c.service]}</span>
             </span>
             <Tag>{changeKind(c.op)}</Tag>

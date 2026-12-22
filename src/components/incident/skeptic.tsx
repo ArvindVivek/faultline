@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { IncidentView } from "@/core/types";
 import { counterExpectsFailure, counterHolds } from "@/core/verdict";
 import { RunTrace } from "../charts";
+import { Explained } from "../explained";
 import { cx, StatusText } from "../ui";
 import { traceMax } from "./experiment-grid";
 import { SourceTag } from "./investigators";
@@ -27,7 +28,7 @@ export function Skeptic({ view }: { view: IncidentView }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <p className="max-w-[70ch] min-w-0">{answer ? answer.summary : agent ? "Choosing extra tests." : "This cause was proven before, so one standard extra test is enough."}</p>
+        <p className="max-w-[70ch] min-w-0">{answer ? <Explained text={answer.summary} /> : agent ? "Choosing extra tests." : "This cause was proven before, so one standard extra test is enough."}</p>
         {answer && <SourceTag source={answer.source} />}
       </div>
       {tests.length > 0 && (

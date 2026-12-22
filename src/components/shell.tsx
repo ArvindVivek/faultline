@@ -233,7 +233,7 @@ function TopBar({ path }: { path: string }) {
         )}
         {mock && (
           <Tag className="ml-2" title="Made-up data, used to build and check the screens">
-            Mock data
+            Mock<span className="max-sm:hidden">data</span>
           </Tag>
         )}
       </nav>

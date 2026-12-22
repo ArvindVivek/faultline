@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { MAX_ERROR_RATE, MAX_P95_MS } from "@/core/shop/health";
 import type { Change, IncidentView } from "@/core/types";
 import { changeKind, NODE_LABEL, provenTheory, sameSet, shopTime } from "@/lib/format";
+import { Explained } from "../explained";
 import { cx, Diff, Id, StatusIcon, Tag } from "../ui";
 
 export interface Reading {
@@ -90,7 +91,7 @@ export function Timeline({ view, live }: { view: IncidentView; live?: Reading[] 
         </div>
         <div className="num flex justify-between border-t px-2 py-1 text-2xs text-ink-3">
           <span>0:00</span>
-          <span className="font-sans tracking-normal">{slow ? "Line: page speed" : "Line: share of requests failing"}. Shop time</span>
+          <span className="font-sans tracking-normal">{slow ? "Line: speed of the slowest 5%, all pages" : "Line: share of requests failing, all pages"}</span>
           <span>{shopTime(tapeEnd)}</span>
         </div>
       </div>
@@ -105,7 +106,9 @@ export function Timeline({ view, live }: { view: IncidentView; live?: Reading[] 
                 <summary className="tap flex list-none flex-wrap items-center gap-x-3 gap-y-0.5 py-2">
                   <ChevronRight size={13} aria-hidden className="shrink-0 text-ink-3 transition-transform duration-(--fast) group-open:rotate-90" />
                   <Id className="w-6 text-ink">{c.id}</Id>
-                  <span className={cx("min-w-0 flex-1 basis-40 font-medium", mark === "ruled_out" && "text-ink-2")}>{c.title}</span>
+                  <span className={cx("min-w-0 flex-1 basis-40 font-medium", mark === "ruled_out" && "text-ink-2")}>
+                    <Explained text={c.title} />
+                  </span>
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:w-full max-sm:pl-[25px]">
                     <span className="text-xs text-ink-3">
                       {changeKind(c.op)}
@@ -132,7 +135,9 @@ export function Timeline({ view, live }: { view: IncidentView; live?: Reading[] 
         <p className="enter mt-3 flex items-start gap-2 rounded-md border bg-panel px-3 py-2.5">
           <StatusIcon status="ok" className="mt-[3px]" />
           <span>
-            <span className="font-medium">&ldquo;{latest.title}&rdquo; looked guilty and was not.</span> <span className="text-ink-2">It happened {gap(failsAt - latest.at)} before the failure, but it is not part of the proven cause.</span>
+            <span className="font-medium">&ldquo;
+              <Explained text={latest.title} />
+              &rdquo; looked guilty and was not.</span> <span className="text-ink-2">It happened {gap(failsAt - latest.at)} before the failure, but it is not part of the proven cause.</span>
           </span>
         </p>
       )}

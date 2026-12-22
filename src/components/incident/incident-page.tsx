@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowDown, Brain, Play } from "lucide-react";
+import { ArrowDown, Brain, CircleStop, Play } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import type { IncidentView, Phase } from "@/core/types";
+import { useEffect, useState } from "react";
+import type { IncidentView } from "@/core/types";
 import { useFaultline } from "@/lib/faultline-context";
 import { causeTitle, clock, day, phaseNow, plural, provenTheory, speed, symptom } from "@/lib/format";
+import { Explained } from "../explained";
 import { useShell } from "../shell-context";
 import { Button, buttonClass, cx, Empty, Skeleton, StatusIcon, StatusText } from "../ui";
 import { ExperimentGrid } from "./experiment-grid";
@@ -16,17 +17,7 @@ import { Approval, DecisionButtons, RepairSection, Rollout } from "./repair";
 import { Later, Section } from "./section";
 import { Skeptic } from "./skeptic";
 import { Timeline } from "./timeline";
-
-const PLACE: Record<Phase, string> = {
-  investigate: "investigators",
-  theorize: "experiments",
-  experiment: "experiments",
-  challenge: "skeptic",
-  repair: "repair",
-  approve: "approval",
-  rollout: "rollout",
-  closed: "outcome",
-};
+import { useFollow } from "./use-follow";
 
 export function IncidentPage({ id }: { id: string }) {
   const { incidents, status } = useFaultline();
@@ -52,13 +43,13 @@ function Waiting() {
 }
 
 function Loaded({ view }: { view: IncidentView }) {
-  const { engine, resumeEngine, approve, decline, tick, incidents } = useFaultline();
+  const { engine, stopEngine, resumeEngine, approve, decline, tick, incidents } = useFaultline();
   const [tab, setTab] = useState<"story" | "journal">("story");
   const isOpen = view.outcome === "open";
   const stopped = isOpen && engine === "stopped";
   const waiting = view.approval === "waiting" && isOpen;
   const current = incidents[0]?.id === view.id && tick?.scenarioId === view.facts.scenarioId;
-  const follow = useFollow(view.phase, isOpen && !stopped && tab === "story");
+  const follow = useFollow(view, isOpen && !stopped, tab === "story");
   const decisionInView = useInView("approval", waiting && tab === "story");
   const { fingerprint, baseline } = view.facts;
   const usual = baseline.routes.find((r) => r.route === fingerprint.route);
@@ -70,7 +61,9 @@ function Loaded({ view }: { view: IncidentView }) {
       <div className="flex min-w-0 flex-col xl:border-r">
         <header className="px-4 pt-5 sm:px-6">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
-            <StatusText status={incidentStatus(view, stopped)}>{stopped ? "Engine stopped" : phaseNow(view)}</StatusText>
+            <StatusText status={incidentStatus(view, stopped)} className="max-md:hidden">
+              {stopped ? "Engine stopped" : phaseNow(view)}
+            </StatusText>
             <span>
               {day(view.facts.openedAtWall)}, <span className="num">{clock(view.facts.openedAtWall)}</span>
             </span>
@@ -82,9 +75,24 @@ function Loaded({ view }: { view: IncidentView }) {
           {/* Wide screens show this in the side panel. */}
           {proven && (
             <p className="mt-1 text-base xl:hidden">
-              <span className="text-ink-2">Proven cause:</span> <span className="font-medium">{causeTitle(view)}</span>
+              <span className="text-ink-2">Proven cause:</span>{" "}
+              <span className="font-medium">
+                <Explained text={causeTitle(view) ?? ""} />
+              </span>
             </p>
           )}
+          {/* Phones have no side bar or side panel, so the engine and its switch live here. */}
+          <div className="mt-3 flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-2 md:hidden">
+            <StatusText status={incidentStatus(view, stopped)} className="text-base">
+              {stopped ? "Engine stopped" : phaseNow(view)}
+            </StatusText>
+            {isOpen && engine === "running" && (
+              <Button onClick={stopEngine}>
+                <CircleStop size={13} aria-hidden /> Stop engine
+              </Button>
+            )}
+          </div>
+          {view.resumed > 0 && <p className="mt-1 text-xs text-ink-2 xl:hidden">Resumed {view.resumed === 1 ? "once" : `${view.resumed} times`}. Finished steps were not repeated.</p>}
           <div className="mt-4 xl:hidden">
             <Stepper view={view} stopped={stopped} across />
           </div>
@@ -194,7 +202,9 @@ function Loaded({ view }: { view: IncidentView }) {
                 <div className="flex items-start gap-2.5">
                   <StatusIcon status={view.outcome === "resolved" ? "ok" : "wait"} size={16} className="mt-[3px]" />
                   <div className="min-w-0">
-                    <p className="max-w-[70ch] text-base">{view.summary}</p>
+                    <p className="max-w-[70ch] text-base">
+                      <Explained text={view.summary} />
+                    </p>
                     <p className="mt-1 text-ink-2">{plural(view.rows.length, "step")} in the journal, and every one can be checked.</p>
                     <NextSteps />
                   </div>
@@ -238,42 +248,6 @@ function NextSteps() {
       </Link>
     </div>
   );
-}
-
-/** Keeps the working step on screen until the reader scrolls by themselves. */
-function useFollow(phase: Phase, active: boolean) {
-  const [following, setFollowing] = useState(true);
-  const seen = useRef(phase);
-
-  useEffect(() => {
-    if (!active) return;
-    const stop = () => setFollowing(false);
-    const onKey = (e: KeyboardEvent) => {
-      if (["PageDown", "PageUp", "ArrowDown", "ArrowUp", "Home", "End", " "].includes(e.key) && !document.querySelector("dialog[open]")) stop();
-    };
-    window.addEventListener("wheel", stop, { passive: true });
-    window.addEventListener("touchmove", stop, { passive: true });
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("wheel", stop);
-      window.removeEventListener("touchmove", stop);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [active]);
-
-  useEffect(() => {
-    if (seen.current === phase) return;
-    seen.current = phase;
-    if (following) document.getElementById(PLACE[phase])?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [phase, following]);
-
-  return {
-    paused: active && !following,
-    resume() {
-      setFollowing(true);
-      document.getElementById(PLACE[phase])?.scrollIntoView({ behavior: "smooth", block: "start" });
-    },
-  };
 }
 
 function useInView(id: string, active: boolean): boolean {

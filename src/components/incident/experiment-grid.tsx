@@ -1,11 +1,13 @@
 "use client";
 
-import { Check, CircleHelp, X } from "lucide-react";
-import { useState } from "react";
+import { Check, CircleHelp, RefreshCw, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import type { ArmKind, IncidentView, TheoryView, Verdict } from "@/core/types";
-import { ARM_INFO, armOutcome, GRID_ARMS, runsFor, type ArmOutcome, type RunSlot } from "@/lib/format";
+import { ARM_INFO, armOutcome, changeTitle, GRID_ARMS, runsFor, type ArmOutcome, type RunSlot } from "@/lib/format";
 import { RunTrace } from "../charts";
+import { Explained } from "../explained";
 import { cx, Id, StatusIcon, Tag, type Status } from "../ui";
+import { SourceTag } from "./investigators";
 import { RunDialog, type RunPick } from "./run-dialog";
 
 type Arm = (typeof GRID_ARMS)[number];
@@ -129,18 +131,22 @@ function Cell({ arm, theory, view, max, paused, onPick, row, col, className }: C
   );
 }
 
-const FROM: Partial<Record<TheoryView["from"], string>> = { memory: "From memory", combination: "Found by code" };
+const FROM: Partial<Record<TheoryView["from"], string>> = { memory: "From memory", combination: "Found by code", lead_revised: "Second look" };
 
 function TheoryHead({ theory, view }: { theory: TheoryView; view: IncidentView }) {
   const out = theory.verdict?.status === "ruled_out";
   return (
     <>
-      <p className={cx("font-medium break-words", out && "text-ink-2")}>{theory.claim}</p>
+      <p className={cx("font-medium break-words", out && "text-ink-2")}>
+        <Explained text={theory.claim} />
+      </p>
       <ul className="mt-1.5 space-y-0.5">
         {theory.suspects.map((s) => (
           <li key={s} className="flex gap-1.5 text-xs text-ink-3">
             <Id className="text-ink-2">{s}</Id>
-            <span className="min-w-0 break-words">{view.facts.changes.find((c) => c.id === s)?.title}</span>
+            <span className="min-w-0 break-words">
+              <Explained text={changeTitle(view.facts.changes, s)} />
+            </span>
           </li>
         ))}
       </ul>
@@ -155,10 +161,33 @@ function VerdictCell({ theory, paused, started }: { theory: TheoryView; paused: 
     return (
       <>
         <VerdictStamp verdict={theory.verdict} />
-        <p className="mt-2 text-xs break-words text-ink-2">{theory.verdict.reason}</p>
+        <p className="mt-2 text-xs break-words text-ink-2">
+          <Explained text={theory.verdict.reason} />
+        </p>
       </>
     );
   return <p className="text-xs text-ink-3">{!started ? "Waiting" : paused ? "Paused" : "Testing"}</p>;
+}
+
+/** The moment the first answer failed and the Lead learned from it. */
+function SecondLook({ view }: { view: IncidentView }) {
+  const agent = view.agents.lead_revised;
+  const answer = agent?.answer;
+  const title = answer?.source === "rules" ? "No first theory held, so code takes over" : answer || !agent ? "The Lead saw these results and thought again" : "The Lead is reading these results and thinking again";
+  return (
+    <div data-second-look className="enter flex items-start gap-3 bg-raised px-3 py-3.5 max-md:px-3.5">
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
+        {answer || !agent ? <RefreshCw size={14} strokeWidth={2.2} aria-hidden /> : <StatusIcon status="running" size={14} />}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-5 gap-y-2">
+        <div className="min-w-0 flex-1 basis-64">
+          <h3 className="text-base font-semibold">{title}</h3>
+          <p className="mt-0.5 max-w-[78ch] text-ink-2">{answer ? <Explained text={answer.summary} /> : "None of the first theories held, so it gets one more try."}</p>
+        </div>
+        {answer && <SourceTag source={answer.source} />}
+      </div>
+    </div>
+  );
 }
 
 export function ExperimentGrid({ view, paused = false }: { view: IncidentView; paused?: boolean }) {
@@ -167,6 +196,11 @@ export function ExperimentGrid({ view, paused = false }: { view: IncidentView; p
   const n = view.theories.length;
   const first = view.theories[0];
   if (!first) return null;
+  // Later rounds sit under a line of their own, which says why there was another round.
+  const again = view.agents.lead_revised !== undefined || view.theories.some((t) => t.from === "lead_revised");
+  const later = view.theories.findIndex((t) => t.round >= 2);
+  const cut = again && later > 0 ? later : n;
+  const gridRow = (i: number) => i + 2 + (i >= cut ? 1 : 0);
   const started = (t: TheoryView) => GRID_ARMS.some((a) => !SHARED[a] && runsFor(view, t, a).length > 0);
 
   return (
@@ -190,39 +224,66 @@ export function ExperimentGrid({ view, paused = false }: { view: IncidentView; p
           </div>
           {view.theories.map((t, r) => (
             <div key={t.id} className="contents">
-              <div className={cx("border-b p-3", t.verdict?.status === "proven" && "bg-raised")} style={{ gridRow: r + 2, gridColumn: 1 }}>
+              <div className={cx("border-b p-3", t.verdict?.status === "proven" && "bg-raised")} style={{ gridRow: gridRow(r), gridColumn: 1 }}>
                 <TheoryHead theory={t} view={view} />
               </div>
               {GRID_ARMS.map((arm, i) =>
-                SHARED[arm] ? null : <Cell key={arm} arm={arm} theory={t} view={view} max={max} paused={paused} onPick={setPick} row={String(r + 2)} col={i + 2} />,
+                SHARED[arm] ? null : <Cell key={arm} arm={arm} theory={t} view={view} max={max} paused={paused} onPick={setPick} row={String(gridRow(r))} col={i + 2} />,
               )}
-              <div className={cx("border-b border-l p-3", t.verdict?.status === "proven" && "bg-raised")} style={{ gridRow: r + 2, gridColumn: 7 }}>
+              <div data-verdict={t.id} className={cx("border-b border-l p-3", t.verdict?.status === "proven" && "bg-raised")} style={{ gridRow: gridRow(r), gridColumn: 7 }}>
                 <VerdictCell theory={t} paused={paused} started={started(t)} />
               </div>
             </div>
           ))}
-          {GRID_ARMS.map((arm, i) => (SHARED[arm] ? <Cell key={arm} arm={arm} theory={first} view={view} max={max} paused={paused} onPick={setPick} row={`2 / span ${n}`} col={i + 2} className="justify-center bg-canvas" /> : null))}
+          {GRID_ARMS.map((arm, i) => (SHARED[arm] ? <Cell key={arm} arm={arm} theory={first} view={view} max={max} paused={paused} onPick={setPick} row={`2 / span ${cut}`} col={i + 2} className="justify-center bg-canvas" /> : null))}
+          {again && (
+            <div className="border-b" style={{ gridRow: cut + 2, gridColumn: "1 / -1" }}>
+              <SecondLook view={view} />
+            </div>
+          )}
+          {cut < n &&
+            GRID_ARMS.map((arm, i) =>
+              SHARED[arm] ? (
+                <div key={arm} className="border-b border-l bg-canvas px-2 py-2.5 text-xs text-ink-3 lg:px-2.5 xl:px-2 2xl:px-2.5" style={{ gridRow: `${cut + 3} / span ${n - cut}`, gridColumn: i + 2 }}>
+                  Same copies as above
+                </div>
+              ) : null,
+            )}
         </div>
       </div>
 
       {/* Phones: one block per theory, one line per copy. */}
       <ol className="mt-3 space-y-3 md:hidden">
-        {view.theories.map((t) => (
-          <li key={t.id} className="overflow-hidden rounded-md border bg-panel">
+        {view.theories.map((t, i) => (
+          <PhoneRow key={t.id} before={again && i === cut && <SecondLook view={view} />}>
             <div className="p-3.5">
               <TheoryHead theory={t} view={view} />
             </div>
             {GRID_ARMS.map((arm) => (
               <PhoneLine key={arm} arm={arm} theory={t} view={view} max={max} paused={paused} onPick={setPick} />
             ))}
-            <div className="border-t p-3.5">
+            <div data-verdict={t.id} className="border-t p-3.5">
               <VerdictCell theory={t} paused={paused} started={started(t)} />
             </div>
-          </li>
+          </PhoneRow>
         ))}
+        {again && cut === n && (
+          <li className="overflow-hidden rounded-md border border-line-strong">
+            <SecondLook view={view} />
+          </li>
+        )}
       </ol>
       <OtherTests view={view} />
       <RunDialog pick={pick} view={view} max={max} onClose={() => setPick(null)} />
+    </>
+  );
+}
+
+function PhoneRow({ before, children }: { before: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      {before && <li className="overflow-hidden rounded-md border border-line-strong">{before}</li>}
+      <li className="overflow-hidden rounded-md border bg-panel">{children}</li>
     </>
   );
 }

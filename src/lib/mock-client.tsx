@@ -4,13 +4,14 @@
  *
  * Address options, with ?mock=1:
  *   scene=empty | booting | unsupported | breaking | investigate | experiments | verdicts |
- *         approval | rollout | resolved | declined | rolled_back | unproven | stopped
+ *         approval | rollout | resolved | declined | rolled_back | unproven | stopped |
+ *         thinking | second_look
  *   speed=4   plays faster
  */
 import type { IncidentView, JournalEvent, JournalRow, LiveTick, MemoryItem, RouteId, Scenario } from "@/core/types";
 import { exampleView } from "@/components/example/reduce";
 import { appendRow, buildScript, exampleHealth, exampleNodes, noise, playAll, type ScriptOptions, type Step, type Story } from "@/components/example/script";
-import { INDEX, LEAK, UNPROVEN } from "@/components/example/stories";
+import { INDEX, LEAK, SECOND_LOOK, UNPROVEN } from "@/components/example/stories";
 import type { BenchData, FaultlineClient, PracticeData } from "./client-types";
 import type { ClientStore } from "./faultline-context";
 
@@ -20,7 +21,7 @@ const BUILD_UP = 9;
 
 type Scene =
   | "empty" | "booting" | "unsupported" | "breaking" | "investigate" | "experiments" | "verdicts"
-  | "approval" | "rollout" | "resolved" | "declined" | "rolled_back" | "unproven" | "stopped" | "coped" | "home";
+  | "approval" | "rollout" | "resolved" | "declined" | "rolled_back" | "unproven" | "stopped" | "coped" | "home" | "thinking" | "second_look";
 
 const STOPS: Partial<Record<Scene, (e: JournalEvent) => boolean>> = {
   investigate: (e) => e.type === "agent_finished" && e.answer.agent === "changes",
@@ -28,6 +29,8 @@ const STOPS: Partial<Record<Scene, (e: JournalEvent) => boolean>> = {
   verdicts: (e) => e.type === "verdict" && e.theoryId === "t3",
   approval: (e) => e.type === "approval_needed",
   rollout: (e) => e.type === "rollout_step" && e.percent === 50,
+  thinking: (e) => e.type === "agent_started" && e.agent === "lead_revised",
+  second_look: (e) => e.type === "verdict" && e.theoryId === "r1",
   stopped: (e) => e.type === "run_finished" && e.result.spec.id === "isolation:c1:1",
 };
 
@@ -208,7 +211,7 @@ export function createMockStore(search: string): ClientStore {
     engine: "idle",
     breaking: false,
     breakShop(scenario: Scenario) {
-      begin(scenario.faults.includes("missing_index") ? INDEX : LEAK, { hostile: scenario.hostileNote });
+      begin(scenario.faults.length > 1 ? SECOND_LOOK : scenario.faults.includes("missing_index") ? INDEX : LEAK, { hostile: scenario.hostileNote });
       set({ breaking: true, engine: "idle", active: null, incidents: past, tick: readTick() });
     },
     approve: () => answerApproval(true),
@@ -252,7 +255,7 @@ export function createMockStore(search: string): ClientStore {
       return;
     }
     const ending = scene === "declined" || scene === "rolled_back" || scene === "unproven" ? scene : "resolved";
-    const s = scene === "unproven" ? UNPROVEN : LEAK;
+    const s = scene === "unproven" ? UNPROVEN : scene === "thinking" || scene === "second_look" ? SECOND_LOOK : LEAK;
     begin(s, { ending, hostile: true, wall: Date.now() - 60_000 });
     if (scene === "breaking") {
       shopNow = 20_000;

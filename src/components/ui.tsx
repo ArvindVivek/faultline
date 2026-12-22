@@ -64,7 +64,7 @@ export function Id({ children, className }: { children: ReactNode; className?: s
 }
 
 /** A code or setting difference. Plus and minus carry the meaning; color does not. */
-export function Diff({ text, label }: { text: string; label?: string }) {
+export function Diff({ text, label }: { text: string; label?: ReactNode }) {
   return (
     <figure className="min-w-0 overflow-hidden rounded-md border bg-canvas">
       {label && <figcaption className="border-b px-3 py-1.5 text-2xs text-ink-3">{label}</figcaption>}

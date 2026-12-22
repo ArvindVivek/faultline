@@ -6,6 +6,7 @@ import type { AnswerSource, IncidentView, Phase } from "@/core/types";
 import type { RecheckResult } from "@/lib/client-types";
 import { useFaultline } from "@/lib/faultline-context";
 import { causeTitle, duration, PHASES, phaseNow, shopSentence, SOURCE_INFO, symptom, timeToCause } from "@/lib/format";
+import { Explained } from "../explained";
 import { RouteRows } from "../live/route-rows";
 import { Button, cx, StatusIcon, StatusText, type Status } from "../ui";
 import { RecordCheck } from "./journal";
@@ -41,6 +42,8 @@ function stepState(id: Phase, view: IncidentView, stopped: boolean): StepState {
         return view.outcome !== "open";
     }
   })();
+  // The Lead can come back for a second look, so these two steps can be current again.
+  if ((id === "theorize" || id === "experiment") && view.outcome === "open" && view.phase === id) return stopped ? "wait" : "now";
   if (id === "rollout" && view.rolledBack) return "failed";
   if (id === "approve" && view.approval === "declined") return "failed";
   if (id === "approve" && view.approval === "waiting") return "wait";
@@ -146,7 +149,8 @@ export function Properties({ view }: { view: IncidentView }) {
 
   return (
     <div className="grid md:max-xl:grid-cols-2">
-      <Group title="Status">
+      {/* Smaller screens show this under the title. */}
+      <Group title="Status" className="max-xl:hidden">
         <StatusText status={incidentStatus(view, stopped)}>{stopped ? "Engine stopped" : phaseNow(view)}</StatusText>
         {isOpen && (
           <div className="mt-2.5">
@@ -180,11 +184,11 @@ export function Properties({ view }: { view: IncidentView }) {
         </Group>
       )}
       <Group title="Proven cause">
-        {cause ? <p className="font-medium">{cause}</p> : <p className="text-ink-3">{isOpen ? "Not known yet" : "None"}</p>}
-        {took !== null && <p className="mt-0.5 text-xs text-ink-2">{duration(took)} after the alarm</p>}
+        {cause ? <p className="font-medium"><Explained text={cause} /></p> : <p className="text-ink-3">{isOpen ? "Not known yet" : "None"}</p>}
+        {took !== null && <p className="mt-0.5 text-xs text-ink-2">Proven {duration(took)} after the alarm</p>}
       </Group>
       <Group title="Repair">
-        {view.repair ? <p className="font-medium">{view.repair.title}</p> : <p className="text-ink-3">{isOpen ? "Not chosen yet" : "None"}</p>}
+        {view.repair ? <p className="font-medium"><Explained text={view.repair.title} /></p> : <p className="text-ink-3">{isOpen ? "Not chosen yet" : "None"}</p>}
       </Group>
       <Group title="Where the answers came from">
         {sources.size === 0 && <p className="text-ink-3">{isOpen ? "No answers yet" : "No agent was needed"}</p>}

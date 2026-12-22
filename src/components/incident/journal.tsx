@@ -77,7 +77,7 @@ export function Journal({ view }: { view: IncidentView }) {
                 <span className="num w-7 shrink-0 text-right text-2xs text-ink-3">{row.seq}</span>
                 <span className="num hidden w-16 shrink-0 text-2xs text-ink-3 sm:block">{clock(row.wall)}</span>
                 {bad && <StatusIcon status="fail" size={12} />}
-                <span className="min-w-0 flex-1 truncate">{eventText(row.event)}</span>
+                <span className="min-w-0 flex-1 sm:truncate">{eventText(row.event)}</span>
                 <span className="num shrink-0 text-2xs text-ink-3" title={row.hash}>
                   {shortHash(row.hash)}
                 </span>
