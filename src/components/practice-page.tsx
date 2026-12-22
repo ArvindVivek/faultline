@@ -151,7 +151,7 @@ const EXAMS: { data: BenchData; found: string }[] = [
   { data: EXAM_2, found: "Half of a two-part cause was proven once, and the failed repair exposed it. We also had no single repair for a bug and an outside failure together." },
   { data: EXAM_3, found: "One second fault showed in only two of three copies, so nothing was claimed. A review then found half proofs outside the exams, and copies now run much longer." },
 ];
-const NEWEST = "The table above. Written after those fixes and before they were graded. It leans on outages with two causes.";
+const NEWEST = "The table above. Written after those fixes and before they were graded. It leans on outages with two causes, the kind just fixed, and its fault combinations are also in the 55 above.";
 const COUNT = ["No", "One", "Two", "Three", "Four"];
 
 function EarlierExams({ latest }: { latest: BenchData }) {
