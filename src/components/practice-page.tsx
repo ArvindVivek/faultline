@@ -100,10 +100,11 @@ function BenchSection({ data }: { data: BenchData }) {
           </div>
         ))}
       </dl>
-      <div className="scroll-quiet overflow-x-auto" tabIndex={0} role="region" aria-label="Every drill and answer">
-        <table className="w-full min-w-[640px] text-left">
-          <thead>
-            <tr className="border-b text-xs text-ink-3">
+      {/* Phones stack each drill with its answers under it. The roles keep it a table for screen readers. */}
+      <div>
+        <table role="table" aria-label="Every drill and answer" className="w-full text-left max-sm:block">
+          <thead className="max-sm:sr-only">
+            <tr role="row" className="border-b text-xs text-ink-3">
               <th scope="col" className="px-4 py-2 font-medium sm:px-6">
                 Drill and true cause
               </th>
@@ -114,10 +115,10 @@ function BenchSection({ data }: { data: BenchData }) {
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="max-sm:block">
             {rows.map((r) => (
-              <tr key={r.drillId} className="border-b last:border-b-0">
-                <th scope="row" className="min-w-44 px-4 py-2.5 font-normal sm:px-6">
+              <tr key={r.drillId} role="row" className="border-b last:border-b-0 max-sm:block max-sm:px-4 max-sm:py-3">
+                <th scope="row" role="rowheader" className="min-w-44 font-normal max-sm:mb-2 max-sm:block sm:px-6 sm:py-2.5">
                   <span className="mr-2 font-medium">{r.title}</span>
                   {r.combined && <Tag>Two causes</Tag>}
                   <span className="block text-xs text-ink-2">
@@ -125,7 +126,10 @@ function BenchSection({ data }: { data: BenchData }) {
                   </span>
                 </th>
                 {methods.map((m) => (
-                  <td key={m.id} className="px-3 py-2.5 text-xs last:pr-6">
+                  <td key={m.id} role="cell" className="text-xs max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-4 max-sm:py-1 sm:px-3 sm:py-2.5 sm:last:pr-6">
+                    <span aria-hidden className="text-ink-2 sm:hidden">
+                      {m.name}
+                    </span>
                     <Mark result={r.results[m.id]} />
                   </td>
                 ))}

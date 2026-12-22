@@ -59,10 +59,10 @@ export default async function HowItWorks() {
 
         <Topic id="who" title="Who does what">
           <p>Six AI agents each have one narrow job. If no first theory holds, the Lead gets a second look at the results. They answer with ids and short text, and code checks every id before it is used.</p>
-          <div className="scroll-quiet overflow-x-auto" tabIndex={0} role="region" aria-label="What each agent does">
-            <table className="w-full min-w-[560px] text-left text-sm">
-              <thead>
-                <tr className="border-b text-xs text-ink-3">
+          <div>
+            <table role="table" aria-label="What each agent does" className="w-full text-left text-sm max-sm:block">
+              <thead className="max-sm:sr-only">
+                <tr role="row" className="border-b text-xs text-ink-3">
                   <th scope="col" className="py-2 pr-4 font-medium">
                     Agent
                   </th>
@@ -74,14 +74,17 @@ export default async function HowItWorks() {
                   </th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-sm:block">
                 {ROWS.map((a) => (
-                  <tr key={a} className="border-b align-top">
-                    <th scope="row" className="py-2.5 pr-4 font-medium whitespace-nowrap">
+                  <tr key={a} role="row" className="border-b align-top max-sm:block max-sm:py-3">
+                    <th scope="row" role="rowheader" className="font-medium max-sm:block sm:py-2.5 sm:pr-4 sm:whitespace-nowrap">
                       {AGENT_INFO[a].name}
                     </th>
-                    <td className="py-2.5 pr-4 text-ink-2">{AGENT_INFO[a].job}</td>
-                    <td className="py-2.5 text-ink-2">{CANNOT[a]}</td>
+                    <td role="cell" className="text-ink-2 max-sm:mt-1 max-sm:block sm:py-2.5 sm:pr-4">{AGENT_INFO[a].job}</td>
+                    <td role="cell" className="text-ink-2 max-sm:mt-1 max-sm:block sm:py-2.5">
+                      <span className="font-medium text-ink sm:hidden">Cannot: </span>
+                      {CANNOT[a]}
+                    </td>
                   </tr>
                 ))}
               </tbody>
