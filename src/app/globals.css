@@ -247,13 +247,6 @@ dialog::backdrop {
 
 /* ------------------------------------------------------------------ the story */
 
-@keyframes word {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-    filter: blur(3px);
-  }
-}
 @keyframes ring {
   from {
     opacity: 0.7;
@@ -264,42 +257,10 @@ dialog::backdrop {
     transform: scale(1.42);
   }
 }
-@keyframes reveal {
-  from {
-    clip-path: inset(-10% 100% -10% 0);
-  }
-  to {
-    clip-path: inset(-10% 0 -10% 0);
-  }
-}
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: translateY(18px) scale(0.985);
-  }
-}
-@keyframes seal {
-  0% {
-    opacity: 0;
-    transform: scale(1.7) rotate(-9deg);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(0.95) rotate(-3deg);
-  }
-  100% {
-    transform: scale(1) rotate(-3deg);
-  }
-}
-@keyframes breathe {
-  50% {
-    transform: scale(1.06);
-    opacity: 0.75;
-  }
-}
-@keyframes orbit {
-  to {
-    transform: rotate(360deg);
+    transform: translateY(6px);
   }
 }
 @keyframes fill {
@@ -316,33 +277,11 @@ dialog::backdrop {
   }
 }
 
-/* Words arrive one by one, the way an answer does. The wait is set on each word. */
-.word {
-  display: inline-block;
-  white-space: pre;
-  animation: word 420ms var(--ease) var(--wait-for, 0s) backwards;
-}
 .arrive {
-  animation: arrive 620ms var(--ease) var(--wait-for, 0s) backwards;
-}
-.late {
-  animation: fade 500ms var(--ease) var(--wait-for, 1.4s) backwards;
-}
-.reveal {
-  animation: reveal var(--long, 1.5s) linear var(--wait-for, 0.15s) backwards;
+  animation: arrive 260ms var(--ease) var(--wait-for, 0s) backwards;
 }
 .ring {
   animation: ring 2.2s var(--ease) infinite;
-}
-.seal {
-  transform: rotate(-3deg);
-  animation: seal 700ms var(--ease) var(--wait-for, 0s) backwards;
-}
-.breathe {
-  animation: breathe 2.6s ease-in-out infinite;
-}
-.orbit {
-  animation: orbit var(--long, 6s) linear infinite;
 }
 .drain {
   transform-origin: left;
