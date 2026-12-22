@@ -239,7 +239,7 @@ export class Engine {
   private async thinkAgain(tested: Theory[]): Promise<Theory[]> {
     const saved = this.d.journal.get("theories", "theories:2");
     if (saved) return saved.theories;
-    let theories: Theory[] = [];
+    const theories: Theory[] = [];
     await this.agent("lead_revised", async (say) => {
       const out = await say("lead.revise", {
         symptom: symptom(this.facts.fingerprint),
