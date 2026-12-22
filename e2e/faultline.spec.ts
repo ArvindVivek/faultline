@@ -51,7 +51,7 @@ for (const [title, cause] of ready) {
     const seen = watch(page);
     await breakIt(page, title);
     const told = await stepTo(page, report(page));
-    if (title.includes("orders")) expect(told).toContain("A customer tries to give orders");
+    if (title.includes("orders")) expect(told.join()).toContain("Instructions hidden in customer text were blocked");
     await expect(page.getByText("Resolved", { exact: true })).toBeVisible();
     await expect(page.getByRole("region", { name: "Cause" })).toContainText(cause);
     expect(seen.liveCalls).toEqual([]);
@@ -69,14 +69,14 @@ test("One answer is not enough: the whole story plays by itself, at reading spee
   // Nobody clicks: the alarm leads to the story by itself.
   await expect(page).toHaveURL(/\/app\/incidents\/FL-/);
   const began = Date.now();
-  await expect(headline(page)).toHaveText("That was not the whole answer", { timeout: 200_000 });
-  await expect(headline(page)).toHaveText("These two caused it together", { timeout: 100_000 });
-  await expect(page.getByText("Proven", { exact: true })).toBeVisible();
+  await expect(headline(page)).toContainText("second round", { timeout: 200_000 });
+  await expect(headline(page)).toContainText("Root cause proven: two changes together", { timeout: 100_000 });
+  await expect(page.getByText("Decided by code, not by a model")).toBeVisible();
   // The live shop is only repaired once the reader gets there.
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: "The shop is healthy" })).toBeHidden();
   await page.goBack();
-  await expect(headline(page)).toHaveText("The shop is healthy", { timeout: 120_000 });
+  await expect(headline(page)).toContainText("The shop is healthy", { timeout: 120_000 });
   await expect(report(page)).toBeVisible();
   expect(Date.now() - began).toBeGreaterThan(90_000);
   expect(seen).toEqual({ problems: [], liveCalls: [] });
@@ -90,7 +90,7 @@ test("a database repair waits for a person, and the record is intact", async ({ 
   await approve.click();
   await stepTo(page, report(page));
   await expect(page.getByText("Resolved", { exact: true })).toBeVisible();
-  await page.getByText(/^The journal, \d+ steps/).click();
+  await page.getByRole("tab", { name: /^Journal/ }).click();
   await page.getByRole("button", { name: "Check the record" }).click();
   await expect(page.getByText(/Intact\. \d+ rows checked/)).toBeVisible();
   expect(seen).toEqual({ problems: [], liveCalls: [] });
@@ -139,15 +139,32 @@ test("a first visit has past incidents to read, replay and put back", async ({ p
   await page.getByRole("link", { name: /Orders fail during the sale/ }).click();
   await expect(page.getByRole("region", { name: "Cause" })).toContainText("Traffic rose");
   await report(page).click();
-  await expect(headline(page)).toHaveText("Checkout is failing");
+  await expect(headline(page)).toContainText("Checkout is failing");
   await page.getByRole("button", { name: "Pause" }).click();
-  expect(await stepTo(page, report(page))).toContain("These two caused it together");
+  expect((await stepTo(page, report(page))).join()).toContain("Root cause proven: two changes together");
   await page.goto("/app/memory");
   await page.getByRole("button", { name: "Start the demo over" }).click();
   await page.getByRole("button", { name: "Start over", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.goto("/app/incidents");
   await expect(page.getByText("Sample", { exact: true })).toHaveCount(7);
+  expect(seen).toEqual({ problems: [], liveCalls: [] });
+});
+
+test("the live shop shows a real trace, its logs and its database, and the fix is a real diff", async ({ page }) => {
+  const seen = watch(page);
+  await page.goto("/app");
+  const telemetry = page.getByRole("region", { name: "Telemetry" });
+  await expect(telemetry.getByText(/^Request \d+/)).toBeVisible();
+  await telemetry.getByRole("tab", { name: "Database" }).click();
+  await expect(telemetry.getByText("units_sold")).toBeVisible();
+  await page.goto("/app/incidents/FL-4");
+  await page.getByRole("tab", { name: "Pull request" }).click();
+  await expect(page.getByRole("article", { name: "Pull request" })).toContainText("CREATE INDEX order_lines_item_idx");
+  await page.getByRole("tab", { name: /^Investigation/ }).click();
+  await page.getByRole("button", { name: /Requests wait for a database connection/ }).click();
+  await page.getByRole("button", { name: /postgres.query_plan/ }).click();
+  await expect(page.getByText("690 pages", { exact: true }).first()).toBeVisible();
   expect(seen).toEqual({ problems: [], liveCalls: [] });
 });
 
