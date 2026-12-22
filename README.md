@@ -10,7 +10,7 @@ The whole thing runs on a small online shop that lives in your browser tab, with
 
 ## Try it in a minute
 
-1. Open the app and press **Break something**.
+1. Open the app and press **Break the shop**.
 2. Pick "The innocent deploy", where a holiday banner goes live seconds before the failure and looks guilty.
 3. Watch the experiment grid. The banner gets cleared, a coupon check from earlier turns out to be the real cause, and the repair goes to 10%, then 50%, then all shoppers.
 4. While it is working, press **Stop** next to the engine and then **Resume**. It carries on from the last saved step and skips everything that had finished.

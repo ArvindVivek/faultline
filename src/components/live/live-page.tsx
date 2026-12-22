@@ -67,7 +67,7 @@ export function LivePage() {
         ) : (
           <Button look="primary" size="lg" onClick={openBreak} disabled={status !== "ready" || breaking}>
             {breaking ? <StatusIcon status="running" className="text-canvas" /> : <Zap size={15} aria-hidden />}
-            {breaking ? "Breaking" : "Break something"}
+            {breaking ? "Breaking" : "Break the shop"}
             {!breaking && <Kbd className="ml-1 border-black/25 bg-transparent! text-canvas! max-md:hidden">B</Kbd>}
           </Button>
         )}

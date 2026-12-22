@@ -13,7 +13,7 @@ function watch(page: Page) {
 async function breakIt(page: Page, title: string) {
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: "The shop is healthy" })).toBeVisible();
-  await page.getByRole("button", { name: /Break something/ }).click();
+  await page.getByRole("button", { name: /Break the shop/ }).click();
   await page.getByRole("button", { name: new RegExp(title) }).click();
   await expect(page).toHaveURL(/\/app\/incidents\/FL-/);
 }
@@ -75,7 +75,7 @@ test("a visitor's own outage is still solved when the AI service refuses", async
   await page.route("**/api/agent", (r) => r.fulfill({ status: 429, json: { reason: "visitor_cap" } }));
   await page.goto("/app");
   await expect(page.getByRole("heading", { name: "The shop is healthy" })).toBeVisible();
-  await page.getByRole("button", { name: /Break something/ }).click();
+  await page.getByRole("button", { name: /Break the shop/ }).click();
   await page.getByRole("tab", { name: "Build your own" }).click();
   await page.getByText("Memory leak", { exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: /Break/ }).last().click();
