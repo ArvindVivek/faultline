@@ -1,4 +1,4 @@
-import type { Evidence, Fingerprint, RunResult, Verdict } from "./types";
+import type { Evidence, Fingerprint, RunResult, RunSpec, Verdict } from "./types";
 import { sameFailure } from "./shop/health";
 
 const allFail = (runs: RunResult[]) => runs.length > 0 && runs.every((r) => r.failed);
@@ -8,6 +8,10 @@ const allHealthy = (runs: RunResult[]) => runs.length > 0 && runs.every((r) => !
 export function rebuildMatches(untouched: RunResult[], live: Fingerprint): boolean {
   return allFail(untouched) && untouched.some((r) => sameFailure(r.fingerprint, live));
 }
+
+/** Is the suspect taken out in this extra test? Then the shop must be healthy. If it stays, the shop must fail. */
+export const counterExpectsFailure = (spec: RunSpec): boolean => !spec.suspects.every((id) => spec.omit.includes(id));
+export const counterHolds = (r: RunResult): boolean => r.failed === counterExpectsFailure(r.spec);
 
 /**
  * The only place a cause is ever named. No AI is involved: the same runs always give the same
@@ -25,7 +29,7 @@ export function decideCause(e: Evidence): Verdict {
   if (!allFail(e.isolation)) return notProven("Removing it helps, but on its own it does no harm. It needs something else to cause this.");
   if (!allFail(e.putback) || e.putback.some((r) => r.midFailed)) return notProven("Putting it back did not bring the failure back.");
   if (!allFail(e.unrelated)) return notProven("An unrelated change and a restart also made the failure stop.");
-  if (e.counter.some((r) => !r.failed)) return notProven("One of the Skeptic's tests made the failure stop while the suspect was still there.");
+  if (!e.counter.every(counterHolds)) return notProven("One of the Skeptic's tests came out against it.");
   return { status: "proven", cause: e.suspects, reason: "Without it the shop is healthy. Put back, the failure returns. Nothing else explains it." };
 }
 

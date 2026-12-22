@@ -3,6 +3,7 @@ import { decideCause } from "../src/core/verdict";
 import type { Evidence, RunResult } from "../src/core/types";
 
 const run = (failed: boolean, midFailed = false) => ({ failed, midFailed }) as RunResult;
+const extra = (failed: boolean, omit: string[]) => ({ failed, spec: { suspects: ["c1"], omit } }) as RunResult;
 const good: Evidence = {
   rebuildMatches: true,
   suspects: ["c1"],
@@ -10,7 +11,7 @@ const good: Evidence = {
   isolation: [run(true), run(true), run(true)],
   putback: [run(true), run(true), run(true)],
   unrelated: [run(true), run(true), run(true)],
-  counter: [run(true)],
+  counter: [extra(true, []), extra(true, ["c2"]), extra(false, ["c1"])],
 };
 
 describe("decideCause", () => {
@@ -26,7 +27,8 @@ describe("decideCause", () => {
     ["putting it back changes nothing", { putback: [run(false)] }, "not_proven"],
     ["the copy was already failing before it was put back", { putback: [run(true, true)] }, "not_proven"],
     ["any restart fixes it", { unrelated: [run(true), run(false), run(true)] }, "not_proven"],
-    ["the Skeptic's test makes the failure vanish", { counter: [run(false)] }, "not_proven"],
+    ["an extra test heals the shop with the suspect still there", { counter: [extra(false, ["c2"])] }, "not_proven"],
+    ["different shoppers still fail without the suspect", { counter: [extra(true, ["c1"])] }, "not_proven"],
     ["the without-it runs are missing", { fixed: [] }, "not_proven"],
     ["the on-its-own runs are missing", { isolation: [] }, "not_proven"],
     ["the put-back runs are missing", { putback: [] }, "not_proven"],

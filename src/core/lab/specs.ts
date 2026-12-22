@@ -48,7 +48,11 @@ export interface CounterTest {
   spec: RunSpec;
 }
 
-/** The Skeptic chooses from this list. In every one the suspect stays, so the shop must still fail. */
+/**
+ * The Skeptic chooses from this list. Where the suspect stays, the shop must still fail. With
+ * different shoppers the suspect is taken out and the shop must stay healthy: a quieter crowd may
+ * not trigger the outage at all, so "it still fails" would depend on luck, not on the suspect.
+ */
 export function counterTests(suspects: string[], all: Change[]): CounterTest[] {
   const others = all.filter((c) => !suspects.includes(c.id));
   const service = all.find((c) => suspects.includes(c.id))?.service;
@@ -56,8 +60,8 @@ export function counterTests(suspects: string[], all: Change[]): CounterTest[] {
   return [
     {
       id: "different_shoppers",
-      label: "Send different shoppers",
-      spec: { id: `counter:${tag(suspects)}:shoppers`, arm: "counter", suspects, omit: [], variant: 100 },
+      label: "Send different shoppers, without the suspect",
+      spec: { id: `counter:${tag(suspects)}:shoppers`, arm: "counter", suspects, omit: suspects, variant: 100 },
     },
     ...others.map((c) => ({
       id: `without_${c.id}`,

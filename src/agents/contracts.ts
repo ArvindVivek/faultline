@@ -7,7 +7,7 @@ import type { AgentId } from "../core/types";
  */
 
 /** Part of every saved-answer key: raise it when a prompt or schema changes. */
-export const PROMPT_VERSION = 1;
+export const PROMPT_VERSION = 2;
 
 const text = z.string();
 const confidence = z.enum(["low", "medium", "high"]);

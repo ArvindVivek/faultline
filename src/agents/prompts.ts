@@ -22,7 +22,7 @@ A change marked "outside" was measured, not made by the team, and can be a cause
 claim: one sentence of at most 25 words on how the change produces the failure. prediction: one sentence of at most 15 words on what a copy without it will do.
 Include a theory for a suspicious-looking change you doubt if ruling it out would help the team. The summary is one sentence.`,
   "skeptic.tests": `${SHARED}
-Your job: try to sink the leading theory. Pick 1 or 2 tests from the list that would be most likely to show it is wrong or incomplete. In every test the suspect stays in place, so if the theory is right the copy must still fail. Use the test ids exactly. why: one sentence of at most 20 words. The summary is one sentence of at most 25 words.`,
+Your job: try to sink the leading theory. Pick 1 or 2 tests from the list that would be most likely to show it is wrong or incomplete. If a test keeps the suspect in place, a right theory means the copy still fails. If a test takes the suspect out, a right theory means the copy stays healthy. Use the test ids exactly. why: one sentence of at most 20 words. The summary is one sentence of at most 25 words.`,
   "fixer.order": `${SHARED}
 Your job: put the repair options in the order they should be tried, safest and most complete first. Prefer undoing the proven cause over working around it, and low risk over high risk. Use the option ids exactly. The summary is one sentence of at most 25 words on why the first option is the right one.`,
 };
