@@ -14,6 +14,8 @@ Read `docs/ARCHITECTURE.md` first. Rule of the project: agents suggest, experime
 - **Recorded answers are found by a hash of the exact question.** Any change to a prompt, a lesson, the shop, the
   scenarios or the evidence text makes them miss, and the app falls back to live AI or rules. Raise `PROMPT_VERSION`
   when a prompt changes, reset `public/recordings.json` to `{}`, and record all of them again.
+- **Copies finish in any order.** Anything built from their results must be sorted first, or the question changes and a
+  recorded answer is missed (see `resultOf`).
 - **Never use real time or `Math.random` in `src/core/shop`, `sim` or `lab`.** It breaks exact rebuilds.
 - **`src/core` is bundled into web workers.** No Node or Next imports there.
 - **An extra test needs a sound expectation.** "Different shoppers, suspect still there" once rejected true causes,

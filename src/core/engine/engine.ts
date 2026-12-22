@@ -270,7 +270,8 @@ export class Engine {
   private resultOf(t: Theory) {
     const say = (arm: string) => {
       const runs = this.d.journal.rows.flatMap((r) => (r.event.type === "run_finished" && r.event.result.spec.id.startsWith(`${arm}:${t.suspects.join("+")}:`) ? [r.event.result] : []));
-      const bad = runs.filter((r) => r.failed);
+      // Copies finish in any order. The question must not depend on it, or a saved answer is not found.
+      const bad = runs.filter((r) => r.failed).sort((a, b) => a.spec.variant - b.spec.variant);
       const how = bad[0]?.fingerprint;
       if (runs.length === 0) return "not run";
       return bad.length === 0 ? "healthy" : `failed in ${bad.length} of ${runs.length}${how ? `: ${how.route} ${how.error ?? "slow"}` : ""}`;

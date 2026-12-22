@@ -88,6 +88,27 @@ describe("finding the cause", () => {
     ]);
   });
 
+  it("asks the same second question whichever copy finishes first", async () => {
+    const ask = async (slowest: number) => {
+      let sent: unknown;
+      const { lab } = fakeLab((p) => p.includes("c1") || p.includes("c2"));
+      await play({
+        ops: [LEAK, TIMEOUT, BANNER],
+        lab: async (f, spec) => {
+          const r = await lab(f, spec);
+          if (spec.variant === slowest) await new Promise((done) => setTimeout(done, 5));
+          return r.failed && spec.variant === 1 ? { ...r, fingerprint: { ...f.fingerprint, kind: "slow", error: null } } : r;
+        },
+        ask: async (step, input) => {
+          if (step === "lead.revise") sent = input;
+          return step === "lead.theories" ? { output: { summary: "s", theories: [theory("c1")] } as never, source: "recorded" } : null;
+        },
+      });
+      return sent;
+    };
+    expect(await ask(0)).toEqual(await ask(2));
+  });
+
   it("asks for a person when the copies do not fail like the live shop", async () => {
     const v = await play({ breaks: () => false });
     expect(v.outcome).toBe("needs_person");
