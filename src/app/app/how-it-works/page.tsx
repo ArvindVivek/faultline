@@ -1,38 +1,24 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { Database, GitCompareArrows, Lightbulb, Network, Swords, Wrench, type LucideIcon } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { AGENTS } from "@/core/types";
-import { Contents } from "@/components/docs/contents";
-import { FlowDiagram } from "@/components/docs/flow-diagram";
 import { REAL_EXAMPLE } from "@/components/example/real";
 import { FourCopies } from "@/components/landing/four-copies";
-import { AGENT_INFO, SOURCE_INFO } from "@/lib/format";
+import { PAGE, PageTop } from "@/components/page-top";
+import { Crowd, Orb } from "@/components/story/parts";
 
 export const metadata: Metadata = { title: "How it works" };
 export const dynamic = "force-static";
 
-const TOPICS = [
-  { id: "idea", title: "The idea" },
-  { id: "flow", title: "From alarm to repair" },
-  { id: "who", title: "Who does what" },
-  { id: "proof", title: "The proof" },
-  { id: "code", title: "The rule that decides" },
-  { id: "journal", title: "The journal" },
-  { id: "safety", title: "Safety" },
-  { id: "real", title: "What is real" },
+const AGENTS: { icon: LucideIcon; name: string; does: string; cannot: string }[] = [
+  { icon: Network, name: "Request investigator", does: "Follows broken requests", cannot: "Cannot read what customers type" },
+  { icon: Database, name: "Database investigator", does: "Checks queries and connections", cannot: "Cannot run its own queries" },
+  { icon: GitCompareArrows, name: "Change investigator", does: "Reads every change", cannot: "Cannot invent a change" },
+  { icon: Lightbulb, name: "Lead", does: "Names up to three suspects", cannot: "Cannot say which is true" },
+  { icon: Swords, name: "Skeptic", does: "Picks tests to break the answer", cannot: "Cannot invent a test" },
+  { icon: Wrench, name: "Fixer", does: "Ranks the known repairs", cannot: "Cannot apply one" },
 ];
-
-/** The Lead's second look is the same agent, so it has no row of its own. */
-const ROWS = AGENTS.filter((a) => a !== "lead_revised");
-const CANNOT: Record<(typeof ROWS)[number], string> = {
-  traces: "Change anything, or read text typed by customers",
-  data: "Change anything, or run its own queries",
-  changes: "Change anything, or name a change that never happened",
-  lead: "Say which theory is true",
-  skeptic: "Invent a test that is not on the list",
-  fixer: "Write its own repair, approve one or apply one",
-};
 
 /** Read from the real file while building, so this page can never show a different rule. */
 async function decisionCode(): Promise<string> {
@@ -43,128 +29,80 @@ async function decisionCode(): Promise<string> {
 export default async function HowItWorks() {
   const code = await decisionCode();
   return (
-    <div className="flex justify-center gap-14 px-4 py-8 sm:px-6 sm:py-10">
-      <article className="min-w-0 max-w-[760px] flex-1 text-base">
-        <h1 className="text-2xl tracking-[-0.02em]">How Faultline works</h1>
-        <p className="mt-2 text-lg text-ink-2">It breaks a small shop on purpose, then finds the cause by experiment.</p>
+    <div className={PAGE}>
+      <PageTop title="How it works" line="Agents suggest. Experiments test. Code decides." />
 
-        <Topic id="idea" title="The idea">
-          <p>When a website goes down, people look at what changed last. Often that change is innocent. It only happened at the wrong moment.</p>
-          <p>Faultline does not guess. It rebuilds the same outage in throwaway copies of the shop, leaves one suspect out, and looks at what happens. If the copy is healthy without the suspect and fails again when it is put back, that is evidence no amount of reading logs can give.</p>
-        </Topic>
+      <Part n={1} title="Agents suggest" line="Six AI agents, one small job each. None of them can touch the shop.">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {AGENTS.map((a) => (
+            <li key={a.name} className="flex flex-col items-center rounded-2xl border bg-panel px-5 pt-7 pb-6 text-center">
+              <Orb icon={a.icon} busy size={92} />
+              <span className="mt-5 text-lg font-medium">{a.name}</span>
+              <span className="mt-0.5 text-base text-ink-2">{a.does}</span>
+              <span className="mt-3 text-ink-3">{a.cannot}</span>
+            </li>
+          ))}
+        </ul>
+      </Part>
 
-        <Topic id="flow" title="From alarm to repair">
-          <FlowDiagram />
-        </Topic>
+      <Part n={2} title="Experiments test" line="The outage is rebuilt in copies. Take a suspect out, put it back, and watch.">
+        {REAL_EXAMPLE && <FourCopies view={REAL_EXAMPLE} />}
+      </Part>
 
-        <Topic id="who" title="Who does what">
-          <p>Six AI agents each have one narrow job. If no first theory holds, the Lead gets a second look at the results. They answer with ids and short text, and code checks every id before it is used.</p>
-          <div>
-            <table role="table" aria-label="What each agent does" className="w-full text-left text-sm max-sm:block">
-              <thead className="max-sm:sr-only">
-                <tr role="row" className="border-b text-xs text-ink-3">
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Agent
-                  </th>
-                  <th scope="col" className="py-2 pr-4 font-medium">
-                    Job
-                  </th>
-                  <th scope="col" className="py-2 font-medium">
-                    What it cannot do
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="max-sm:block">
-                {ROWS.map((a) => (
-                  <tr key={a} role="row" className="border-b align-top max-sm:block max-sm:py-3">
-                    <th scope="row" role="rowheader" className="font-medium max-sm:block sm:py-2.5 sm:pr-4 sm:whitespace-nowrap">
-                      {AGENT_INFO[a].name}
-                    </th>
-                    <td role="cell" className="text-ink-2 max-sm:mt-1 max-sm:block sm:py-2.5 sm:pr-4">{AGENT_INFO[a].job}</td>
-                    <td role="cell" className="text-ink-2 max-sm:mt-1 max-sm:block sm:py-2.5">
-                      <span className="font-medium text-ink sm:hidden">Cannot: </span>
-                      {CANNOT[a]}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p>Every answer carries a label that says where it came from:</p>
-          <dl className="space-y-1.5 text-sm">
-            {Object.values(SOURCE_INFO).map((s) => (
-              <div key={s.label} className="flex flex-col gap-x-4 sm:flex-row">
-                <dt className="w-44 shrink-0 font-medium">{s.label}</dt>
-                <dd className="text-ink-2">{s.plain}</dd>
-              </div>
-            ))}
-          </dl>
-        </Topic>
+      <Part n={3} title="Code decides" line="This is the real rule, straight from the source. There is no AI in it.">
+        {code && <pre className="max-h-[420px] overflow-y-auto rounded-2xl border bg-panel px-5 py-5 font-mono text-xs leading-5 break-words whitespace-pre-wrap text-ink-2 sm:px-7">{code}</pre>}
+      </Part>
 
-        <Topic id="proof" title="The proof">
-          <p>For each suspect, the same recorded requests are sent to different copies of the shop, and new shoppers follow so a slower failure has time to show. Every test runs three times.</p>
-          {REAL_EXAMPLE && <FourCopies view={REAL_EXAMPLE} />}
-          <p>One more test asks if the suspect can break a healthy shop on its own. If it cannot, it needed help from something else, and code looks for two changes that only do harm together.</p>
-        </Topic>
-
-        <Topic id="code" title="The rule that decides">
-          <p>This is the real function from the source code, not a drawing of it. There is no AI in it. The same results always give the same verdict, and a missing result can only end in &ldquo;not proven&rdquo;.</p>
-          {code && (
-            <pre className="rounded-md border bg-panel px-4 py-3.5 font-mono text-xs leading-[19px] break-words whitespace-pre-wrap text-ink-2">
-              {code}
-            </pre>
-          )}
-        </Topic>
-
-        <Topic id="journal" title="The journal">
-          <p>Every step is written down before the next one starts. Each row carries a short code, called a hash, made from its own content and the hash of the row before it. Changing an old row breaks every row after it, and the check on each incident page finds the exact place.</p>
-          <p>The journal is also why you can stop the engine at any moment. A new engine reads it, skips what is done and carries on. No experiment or repair happens twice.</p>
-        </Topic>
-
-        <Topic id="safety" title="Safety">
-          <ul className="list-disc space-y-2 pl-5 marker:text-ink-3">
-            <li>Text typed by customers is never shown to an agent, so a hostile note has nobody to give orders to.</li>
-            <li>Agents pick from fixed lists of lookups, tests and repairs. Anything else is blocked and shown on the incident.</li>
-            <li>A repair must heal failing copies before it goes near the live shop.</li>
-            <li>Risky repairs wait for a person. That includes any change to the database.</li>
-            <li>Other repairs go to 10% of traffic, then 50%, then everyone. If the repaired part does worse, everyone goes back.</li>
-          </ul>
-        </Topic>
-
-        <Topic id="real" title="What is real, and what is not">
-          <div className="grid gap-x-8 gap-y-6 text-sm sm:grid-cols-2">
-            <div>
-              <h3 className="mb-2 text-base">Real</h3>
-              <ul className="space-y-2 text-ink-2">
-                <li>The database is Postgres, running inside your browser with PGlite.</li>
-                <li>Every request runs real queries, and every failure on screen comes out of the shop, not out of a script.</li>
-                <li>The experiments, the stop button and the undo really do what they say.</li>
-              </ul>
+      <Part n={4} title="Then the shop heals, slowly" line="10% of shoppers, then half, then everyone. If it does not help, it is undone.">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[10, 50, 100].map((p) => (
+            <div key={p} className="rounded-2xl border bg-panel p-6">
+              <span className="font-display text-3xl font-semibold">{p}%</span>
+              <Crowd percent={p} className="mt-5" />
             </div>
-            <div>
-              <h3 className="mb-2 text-base">Simulated</h3>
-              <ul className="space-y-2 text-ink-2">
-                <li>The shop is small and we wrote it. The shoppers and the bank are made up.</li>
-                <li>It runs on its own clock. Query time is worked out from the number of pages Postgres says it read.</li>
-                <li>You choose the outage, so we know the true cause. The agents are never told.</li>
-              </ul>
-            </div>
-          </div>
-          <p>An experiment proves what caused the rebuilt outage. A copy is never exactly the live shop, so the gradual rollout is the check that the answer holds there too.</p>
-        </Topic>
-      </article>
-      <Contents items={TOPICS} />
+          ))}
+        </div>
+        <p className="mt-4 max-w-[64ch] text-base text-ink-2">Risky repairs, such as any database change, wait for a person. A database change reaches everyone at once, so it cannot be tried on a few.</p>
+      </Part>
+
+      <section aria-labelledby="real" className="mt-20">
+        <h2 id="real" className="font-display text-[28px] tracking-tight">What is real here</h2>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <List title="Real" tone="bg-ok" items={["Postgres, running in your browser", "Every request, failure and experiment", "The AI answers. Ready-made outages play back saved ones", "The stop button, the undo and the journal"]} />
+          <List title="Made up" tone="bg-ink-3" items={["The shop, its shoppers and the bank", "The clock. The shop runs on its own time", "The outage. You pick it, the agents are never told", "The dates on the sample incidents"]} />
+        </div>
+        <p className="mt-4 max-w-[64ch] text-base text-ink-2">The engine works in seconds. The app shows each step slower, so you can follow it. An experiment proves the cause in a copy, and the slow rollout checks it in the live shop.</p>
+      </section>
     </div>
   );
 }
 
-function Topic({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Part({ n, title, line, children }: { n: number; title: string; line: string; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-14 pt-10">
-      <h2 id={`${id}-title`} className="text-xl">
-        {title}
-      </h2>
-      <div className="mt-3 space-y-4 [&>p]:max-w-[68ch] [&>p]:text-ink-2">{children}</div>
+    <section aria-labelledby={`part-${n}`} className="mt-6 [&+section]:mt-20">
+      <div className="mb-7 flex items-start gap-5">
+        <span aria-hidden className="font-display text-5xl leading-none font-semibold text-ember">{n}</span>
+        <div>
+          <h2 id={`part-${n}`} className="font-display text-[28px] leading-tight tracking-tight">{title}</h2>
+          <p className="mt-1 max-w-[60ch] text-base text-ink-2">{line}</p>
+        </div>
+      </div>
+      {children}
     </section>
+  );
+}
+
+function List({ title, tone, items }: { title: string; tone: string; items: string[] }) {
+  return (
+    <div className="rounded-2xl border bg-panel p-6">
+      <h3 className="text-lg">{title}</h3>
+      <ul className="mt-3 space-y-2.5 text-base text-ink-2">
+        {items.map((x) => (
+          <li key={x} className="flex gap-3">
+            <span aria-hidden className={`mt-2 size-2 shrink-0 rounded-full ${tone}`} /> {x}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
