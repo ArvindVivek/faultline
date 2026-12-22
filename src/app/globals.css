@@ -27,6 +27,8 @@
   --fail-line: rgb(255 122 112 / 0.38);
   --ok: #52c794;
   --ok-soft: rgb(82 199 148 / 0.09);
+  /* The glow inside the crack. Art only: it never means a state. */
+  --ember: #ff9254;
   --wait: #e8b04b;
   --wait-soft: rgb(232 176 75 / 0.09);
   --wait-line: rgb(232 176 75 / 0.42);
@@ -55,11 +57,13 @@
   --color-fail-line: var(--fail-line);
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
+  --color-ember: var(--ember);
   --color-wait: var(--wait);
   --color-wait-soft: var(--wait-soft);
   --color-wait-line: var(--wait-line);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-inter), ui-sans-serif, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, "SF Mono", Menlo, monospace;
 
   --text-2xs: 11px;
@@ -253,4 +257,103 @@ dialog::backdrop {
   .working::after {
     display: none;
   }
+}
+
+/* ------------------------------------------------------------------ the story */
+
+@keyframes word {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+    filter: blur(3px);
+  }
+}
+@keyframes ring {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+}
+@keyframes reveal {
+  from {
+    clip-path: inset(-10% 100% -10% 0);
+  }
+  to {
+    clip-path: inset(-10% 0 -10% 0);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+}
+@keyframes seal {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(-9deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.95) rotate(-3deg);
+  }
+  100% {
+    transform: scale(1) rotate(-3deg);
+  }
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.06);
+    opacity: 0.75;
+  }
+}
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes drain {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Words arrive one by one, the way an answer does. The wait is set on each word. */
+.word {
+  display: inline-block;
+  white-space: pre;
+  animation: word 420ms var(--ease) var(--wait-for, 0s) backwards;
+}
+.arrive {
+  animation: arrive 620ms var(--ease) var(--wait-for, 0s) backwards;
+}
+.late {
+  animation: fade 500ms var(--ease) var(--wait-for, 1.4s) backwards;
+}
+.reveal {
+  animation: reveal var(--long, 1.5s) linear var(--wait-for, 0.15s) backwards;
+}
+.ring {
+  animation: ring 2.2s var(--ease) infinite;
+}
+.seal {
+  transform: rotate(-3deg);
+  animation: seal 700ms var(--ease) var(--wait-for, 0s) backwards;
+}
+.breathe {
+  animation: breathe 2.6s ease-in-out infinite;
+}
+.orbit {
+  animation: orbit var(--long, 6s) linear infinite;
+}
+.drain {
+  transform-origin: left;
+  animation: drain var(--long, 3s) linear backwards;
+}
+.held .drain {
+  animation-play-state: paused;
 }
