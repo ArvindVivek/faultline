@@ -10,6 +10,7 @@ const post = (m: FromShop) => self.postMessage(m);
 let shop: LiveShop | null = null;
 let db: PGlite | null = null;
 let current = 0;
+let looping: Promise<void> = Promise.resolve();
 const watchers: { until: number; ready: () => void }[] = [];
 
 async function start(m: Extract<ToShop, { type: "start" }>): Promise<void> {
@@ -19,14 +20,16 @@ async function start(m: Extract<ToShop, { type: "start" }>): Promise<void> {
   const next = await freshDb();
   if (current !== m.run) return void next.close();
   db = next;
-  void previous?.close().catch(() => {});
+  // The old shop finishes its current second first, so nothing asks a closed database.
+  const ended = looping;
+  void ended.then(() => previous?.close()).catch(() => {});
   const s = new LiveShop(next, m.scenario);
   if (m.fastForwardTo) while (s.now < m.fastForwardTo) await s.second();
   if (m.repaired) await s.direct(m.repaired.key, m.repaired.actions, m.repaired.changes);
   if (current !== m.run) return;
   shop = s;
   post({ type: "ready", run: m.run });
-  void loop(s, m.run, m.scenario !== null && !m.fastForwardTo);
+  looping = loop(s, m.run, m.scenario !== null && !m.fastForwardTo);
 }
 
 async function loop(s: LiveShop, run: number, watching: boolean): Promise<void> {
