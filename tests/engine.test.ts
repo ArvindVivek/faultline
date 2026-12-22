@@ -4,7 +4,7 @@ import { firstOf } from "../src/core/engine/ask";
 import type { JournalStore } from "../src/core/engine/journal";
 import { verifyChain } from "../src/core/engine/journal";
 import type { RepairAction } from "../src/core/types";
-import { BANK, BANNER, INDEX, LEAK, TIMEOUT, capture, facts, fakeLab, fakeShop, noAi, notes, play, say, store } from "./fakes";
+import { BANK, BANNER, INDEX, LEAK, TIMEOUT, capture, facts, fakeLab, fakeShop, health, noAi, notes, play, say, store } from "./fakes";
 
 const theory = (...suspects: string[]) => ({ suspects, claim: "claim", prediction: "prediction" });
 const lead = (...theories: ReturnType<typeof theory>[]) => ({ "lead.theories": { summary: "s", theories } });
@@ -35,6 +35,37 @@ describe("finding the cause", () => {
   it("drops a bystander from a claimed pair", async () => {
     const v = await play({ ask: say(lead(theory("c1", "c2"))) });
     expect(v.theories.map((t) => [t.suspects.join("+"), t.verdict?.status])).toEqual([["c1+c2", "ruled_out"], ["c1", "proven"]]);
+  });
+
+  it("drops a bystander from a pair the Lead names on its second look", async () => {
+    const v = await play({
+      ops: [LEAK, BANNER, TIMEOUT],
+      ask: say({ ...lead(theory("c2")), "lead.revise": { summary: "s", theories: [theory("c1", "c3")] } }),
+    });
+    expect(v.theories.map((t) => [t.suspects.join("+"), t.verdict?.status])).toEqual([["c2", "ruled_out"], ["c1+c3", "ruled_out"], ["c1", "proven"]]);
+  });
+
+  it("asks the Skeptic again when a second theory needs challenging", async () => {
+    const asked: string[] = [];
+    const { lab } = fakeLab(() => true);
+    const v = await play({
+      ops: [LEAK, TIMEOUT, BANNER],
+      // Both theories pass every ordinary test. Only the Skeptic's test sinks the first one.
+      lab: async (f, spec) => {
+        const r = await lab(f, spec);
+        const healthy = spec.arm === "fixed" || spec.arm === "repair" || (spec.arm === "counter" && spec.suspects.join() === "c2");
+        return { ...r, failed: !healthy, midFailed: spec.arm !== "putback", fingerprint: healthy ? null : f.fingerprint };
+      },
+      ask: async (step, input) => {
+        if (step === "lead.theories") return { output: { summary: "s", theories: [theory("c1"), theory("c2")] } as never, source: "recorded" };
+        if (step !== "skeptic.tests") return null;
+        const { theory: t, tests } = input as { theory: { suspects: string[] }; tests: { id: string }[] };
+        asked.push(t.suspects.join("+"));
+        return { output: { summary: "s", tests: [{ id: tests[0]!.id, why: "w" }] } as never, source: "recorded" };
+      },
+    });
+    expect(asked).toEqual(["c1", "c2"]);
+    expect(v.theories.map((t) => t.verdict?.status)).toEqual(["not_proven", "proven"]);
   });
 
   it("shows the Lead every result and tests its second idea", async () => {
@@ -147,6 +178,15 @@ describe("repairing the live shop", () => {
     expect(v.repair?.title).toBe("Take orders now and charge cards later");
   });
 
+  it("waits for enough shoppers on the broken page before trusting the first step", async () => {
+    const { shop, did } = fakeShop();
+    const few = (errorRate: number) => ({ ...health(false), routes: health(false).routes.map((r) => (r.route === "checkout" ? { ...r, requests: 2, errorRate } : r)) });
+    // One of two checkouts fails in each look. That is too few to call at once, and too many after three.
+    const v = await play({ shop: { ...shop, observe: async () => ({ canary: few(0.5), stable: health(true), all: health(false) }) } });
+    expect(did).toEqual(["canary 10", "undo"]);
+    expect(v.outcome).toBe("needs_person");
+  });
+
   it("does not claim to have undone a database repair that did not help", async () => {
     const { shop, did } = fakeShop({ fixed: false });
     const v = await play({ ops: [INDEX, BANNER], shop });
@@ -211,6 +251,20 @@ describe("resuming after a crash", () => {
       expect(await verifyChain(s.rows)).toMatchObject({ ok: true });
     }
     expect(total).toBeGreaterThan(50);
+  });
+
+  it("keeps the smaller theory when it stops right after ruling out the larger one", async () => {
+    const calm = await play({ ask: say(lead(theory("c1", "c2"))) });
+    for (let last = 1; last < calm.rows.length; last++) {
+      const s = store();
+      const dying = { load: s.load, append: async (r: (typeof s.rows)[number]) => {
+        if (s.rows.length >= last) throw new Error("crash");
+        await s.append(r);
+      } };
+      await play({ ask: say(lead(theory("c1", "c2"))) }, dying as typeof s).catch(() => {});
+      const v = await play({ ask: say(lead(theory("c1", "c2"))) }, s);
+      expect(v.theories.map((t) => t.verdict?.status), `after row ${last}`).toEqual(["ruled_out", "proven"]);
+    }
   });
 
   it("repairs a shop that a page reload has started again from the broken state", async () => {

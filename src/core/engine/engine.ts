@@ -59,6 +59,9 @@ export interface EngineDeps {
 const LOOK_MS = 8000;
 /** A rollback can need a moment for queues to clear, so the last check may be repeated. */
 const FINAL_CHECKS = 3;
+/** At 10%, about two shoppers reach checkout in one look. */
+const MAX_LOOKS = 3;
+const ENOUGH_SHOPPERS = 5;
 /** Long enough to take in the finished grid, short enough that nobody thinks the engine stopped. */
 const READING_MS = 3000;
 
@@ -151,11 +154,12 @@ export class Engine {
   private async agent(
     who: AgentId,
     work: (say: <S extends StepId>(step: S, input: unknown) => ReturnType<typeof this.say<S>>) => Promise<Pick<AgentAnswer, "summary" | "findings" | "tools">>,
+    about = "",
   ): Promise<AgentAnswer> {
-    const key = `agent:${who}:done`;
+    const key = `agent:${who}${about}:done`;
     const done = this.d.journal.get("agent_finished", key);
     if (done) return done.answer;
-    await this.d.journal.write({ type: "agent_started", key: `agent:${who}`, agent: who });
+    await this.d.journal.write({ type: "agent_started", key: `agent:${who}${about}`, agent: who });
     await this.d.pace(500);
     const began = performance.now();
     const sources: AnswerSource[] = [];
@@ -327,14 +331,16 @@ export class Engine {
     const saved = this.d.journal.get("verdict", key);
     if (saved) {
       if (saved.verdict.status === "proven") this.proven ??= { cause: saved.verdict.cause };
-      return;
+      const smaller = this.d.journal.get("theories", `theories:${t.id}a`)?.theories[0];
+      return smaller && this.evaluate(smaller, round);
     }
-    if (t.suspects.length > 1 && t.from === "lead") {
+    // Whoever named the pair, an innocent change must not be blamed along with the real cause.
+    if (t.suspects.length === 2) {
       const extra = await this.unneeded(t.suspects);
       if (extra) {
-        await this.verdict(t, { status: "ruled_out", reason: `${this.names([extra.other])} is not needed. ${this.names([extra.enough])} is enough by itself.` });
         const trimmed: Theory = { ...t, id: `${t.id}a`, suspects: [extra.enough], from: "combination", claim: `${this.names([extra.enough])} causes this without any help.` };
         await this.d.journal.write({ type: "theories", key: `theories:${trimmed.id}`, round, theories: [trimmed] });
+        await this.verdict(t, { status: "ruled_out", reason: `${this.names([extra.other])} is not needed. ${this.names([extra.enough])} is enough by itself.` });
         return this.evaluate(trimmed, round);
       }
     }
@@ -389,7 +395,7 @@ export class Engine {
         chosen.push({ text: `${tests[0]!.label}.`, evidence: [tests[0]!.spec.id], confidence: "medium" });
       }
       return { summary: out?.summary ?? "No AI answer was available, so the standard extra test is used.", findings: chosen, tools: [] };
-    }).then((a) => {
+    }, `:${t.id}`).then((a) => {
       const ids = a.findings.flatMap((f) => f.evidence);
       picked = tests.filter((x) => ids.includes(x.spec.id));
     });
@@ -546,7 +552,13 @@ export class Engine {
       if (percent === 100) await shop.promote(key);
 
       let seen = await shop.observe(LOOK_MS);
-      let ok = percent === 100 ? !seen.all.failing : canaryIsBetter(seen.canary, seen.stable);
+      let ok = !seen.all.failing;
+      if (percent < 100) {
+        // Few shoppers reach the page that broke in the first step, so wait until enough of them have.
+        const looks = [seen];
+        while (looks.length < MAX_LOOKS && !seen.canary.failing && this.onBrokenPage(looks).seen < ENOUGH_SHOPPERS) looks.push((seen = await shop.observe(LOOK_MS)));
+        ok = canaryIsBetter(seen.canary, seen.stable) && this.onBrokenPage(looks).fine;
+      }
       for (let i = 1; percent === 100 && !ok && i < FINAL_CHECKS; i++) {
         seen = await shop.observe(LOOK_MS);
         ok = !seen.all.failing;
@@ -567,6 +579,17 @@ export class Engine {
       }
     }
     return true;
+  }
+
+  /** The page that broke, on the repaired version, over every look so far. */
+  private onBrokenPage(looks: { canary: Health; stable: Health }[]): { seen: number; fine: boolean } {
+    const count = (side: "canary" | "stable") => {
+      const page = looks.flatMap((l) => l[side].routes.filter((r) => r.route === this.facts.fingerprint.route));
+      return { seen: page.reduce((n, r) => n + r.requests, 0), failed: Math.round(page.reduce((n, r) => n + r.requests * r.errorRate, 0)) };
+    };
+    const [repaired, rest] = [count("canary"), count("stable")];
+    // One failure can be bad luck. More have to be far rarer than for everyone else.
+    return { seen: repaired.seen, fine: repaired.failed <= 1 || repaired.failed / repaired.seen < rest.failed / Math.max(1, rest.seen) / 2 };
   }
 
   private async applyAtOnce(r: Repair): Promise<boolean> {
