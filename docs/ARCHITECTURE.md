@@ -127,6 +127,22 @@ Each step is one row holding a SHA-256 hash of itself and the row before it. One
 The screens are drawn from journal rows by one pure function (`engine/view.ts`), so they cannot disagree with the
 record.
 
+## The story (`src/lib/story.ts`)
+
+The engine solves an outage in seconds, which is too fast to follow. So the app plays the journal back at reading speed.
+
+- **Scenes and beats.** `toScenes` turns the rows into scenes (alarm, each investigator, suspects, each experiment, the
+  Skeptic, the proof, the repair, the rollout) and each scene into beats. A beat can only play once its row exists.
+- **The playhead** (`story-store.ts`) is a scene and a beat. It is kept for the tab, so a reload carries on.
+- **The live repair waits.** The engine stops before it touches the live shop until the reader reaches the rollout, so
+  what the reader sees there is happening at that moment. This is a `go_ahead` message to the engine's worker.
+- **No spoilers.** While a story plays, every other page gets `toldSoFar`: the same rows, cut off at the playhead.
+- **The report** opens when the story ends. It holds the full evidence, and any scene can be replayed from it.
+
+A first visit starts with seven past incidents (`public/sample-history.json`, made by `scripts/build-history.ts`). They
+are real engine runs with saved AI answers and intact hash chains. Only their dates were chosen, and the app marks
+them as samples.
+
 ## Repair (`src/core/engine/repairs.ts`)
 
 Repairs come from a fixed list, each with a risk level and a way to undo it. A repair must heal the failing copy three

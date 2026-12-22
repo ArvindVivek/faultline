@@ -24,6 +24,8 @@ and where our version lives.
 | --- | --- | --- |
 | Next.js, React | MIT | Website and API |
 | [PGlite](https://pglite.dev) (Postgres in WebAssembly) | Apache 2.0 | The shop's database and every copy |
+| three.js | MIT | The 3D shop on the landing page, modeled in code |
+| Bricolage Grotesque, Inter (Google Fonts) | OFL | Type |
 | Tailwind CSS | MIT | Styling |
 | lucide-react | ISC | Icons |
 | zod | MIT | Checking every agent answer |
