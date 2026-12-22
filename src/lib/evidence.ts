@@ -79,6 +79,12 @@ export function readLogs(text: string): { count: number; text: string }[] | null
   return rows.every((r) => r !== null) ? rows.map((r) => ({ count: Number(r![1]), text: r![2]! })) : null;
 }
 
+/** The log lookup returns the newest 60 lines at most (`logs` in core/engine/evidence.ts), so 60 is a cut, not a count. */
+export function logLines(rows: { count: number }[]): string {
+  const n = rows.reduce((sum, r) => sum + r.count, 0);
+  return n >= 60 ? `last ${n} lines` : `${n} lines`;
+}
+
 const SOURCE: Record<string, string> = {
   failing_request: "traces",
   over_time: "traces",
@@ -113,7 +119,7 @@ export function callResult(call: ToolCall): string {
     }
     case "logs": {
       const rows = readLogs(t);
-      return rows ? `${rows.reduce((n, r) => n + r.count, 0)} lines` : t;
+      return rows ? logLines(rows) : t;
     }
     case "query_plan": {
       const p = readPlan(t);

@@ -12,7 +12,6 @@ import type {
   NodeId,
   NodeStat,
   Phase,
-  RepairAction,
   RouteId,
   RunResult,
   RunSpec,
@@ -97,7 +96,7 @@ export const NODE_PLAIN: Record<NodeId, string> = {
 export const ERROR_LABEL: Record<ErrorCode, string> = {
   POOL_TIMEOUT: "No database connection",
   TOTAL_MISMATCH: "Wrong order total",
-  BANK_TIMEOUT: "The bank took too long",
+  BANK_TIMEOUT: "Stopped waiting for the bank",
   OUT_OF_MEMORY: "Ran out of memory",
   RESTARTING: "Service was restarting",
   GATEWAY_BUSY: "Gateway was full",
@@ -294,19 +293,6 @@ export function armOutcome(runs: RunSlot[]): ArmOutcome {
   const failed = done.filter((r) => r.failed).length;
   if (failed === done.length) return "fail";
   return failed === 0 ? "healthy" : "mixed";
-}
-
-export function actionText(a: RepairAction, changes: Change[]): string {
-  switch (a.t) {
-    case "rollback":
-      return `Roll back "${changeTitle(changes, a.changeId)}"`;
-    case "restore_setting":
-      return `Restore the old value of "${changeTitle(changes, a.changeId)}"`;
-    case "undo_migration":
-      return `Undo the database change "${changeTitle(changes, a.changeId)}"`;
-    case "set":
-      return `Set ${a.service} ${a.key} from ${String(a.from)} to ${String(a.to)}`;
-  }
 }
 
 /** The same difference read backwards: what was added is removed and what was removed returns. */

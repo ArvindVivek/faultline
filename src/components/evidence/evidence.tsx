@@ -1,7 +1,7 @@
 import { Check, Database, FileCode2, GitPullRequest, LoaderCircle, Network, ScrollText, X } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import type { NodeId, ToolCall } from "@/core/types";
-import { countDiff, readBuckets, readDiff, readLogs, readPlan, readSamples, readTrace, type Bucket, type FileChange, type Plan, type Samples, type Trace } from "@/lib/evidence";
+import { logLines, countDiff, readBuckets, readDiff, readLogs, readPlan, readSamples, readTrace, type Bucket, type FileChange, type Plan, type Samples, type Trace } from "@/lib/evidence";
 import { NODE_LABEL } from "@/lib/format";
 import { cx } from "../classes";
 
@@ -136,7 +136,7 @@ export function BucketsView({ rows, title }: { rows: Bucket[]; title: ReactNode 
 
 export function LogsView({ rows, title }: { rows: { count: number; text: string }[]; title: ReactNode }) {
   return (
-    <Panel icon={<ScrollText size={13} />} title={title} meta={`${rows.reduce((n, r) => n + r.count, 0)} lines`}>
+    <Panel icon={<ScrollText size={13} />} title={title} meta={logLines(rows)}>
       <ol className="num py-1.5 text-xs">
         {rows.map((r, i) => (
           <li key={i} className="line-in flex gap-3 px-3 py-0.5" style={stagger(i, 70)}>
