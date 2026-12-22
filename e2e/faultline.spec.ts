@@ -160,7 +160,9 @@ test("the live shop shows a real trace, its logs and its database, and the fix i
   await expect(telemetry.getByText("units_sold")).toBeVisible();
   await page.goto("/app/incidents/FL-4");
   await page.getByRole("tab", { name: "Pull request" }).click();
-  await expect(page.getByRole("article", { name: "Pull request" })).toContainText("CREATE INDEX order_lines_item_idx");
+  await expect(page.getByRole("article", { name: "Pull request" }).first()).toContainText("CREATE INDEX order_lines_item_idx");
+  await expect(page.getByRole("article", { name: "Pull request" }).first()).toContainText("3 of 3 passed");
+  await expect(page.getByRole("region", { name: "Rejected fix" })).toContainText("0 of 3 passed");
   await page.getByRole("tab", { name: /^Investigation/ }).click();
   await page.getByRole("button", { name: /Requests wait for a database connection/ }).click();
   await page.getByRole("button", { name: /postgres.query_plan/ }).click();
