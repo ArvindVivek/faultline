@@ -5,6 +5,7 @@ import type {
   Gauge,
   Health,
   IncidentFacts,
+  LiveRequest,
   LiveTick,
   LogLine,
   NodeStat,
@@ -42,6 +43,7 @@ export class LiveShop {
   readonly world: World;
   private traffic: Traffic;
   private records: RequestRecord[] = [];
+  private shown: { at: number; request: LiveRequest } | null = null;
   private logs: LogLine[] = [];
   private gauges: Gauge[] = [];
   private tape: ShopRequest[] = [];
@@ -172,6 +174,7 @@ export class LiveShop {
 
   tick(): LiveTick {
     const now = this.now;
+    const { settings } = this.world.config;
     const series: LiveTick["series"] = [];
     for (let t = Math.max(0, now - 40_000); t < now; t += 1000) {
       const bucket = this.records.filter((r) => r.end > t && r.end <= t + 1000);
@@ -188,17 +191,24 @@ export class LiveShop {
       nodes: this.nodes(),
       gauge: this.world.gauge(),
       series,
-      recent: this.records.slice(-14).map((r) => ({
-        id: r.id,
-        route: r.route,
-        ok: r.ok,
-        ms: Math.round(r.end - r.at),
-        ...(r.error ? { error: r.error } : {}),
-      })),
+      recent: this.records.slice(-14).map(toLiveRequest),
+      sample: this.sample(),
+      logs: this.logs.flatMap((l, i) => (l.at > now - 40_000 && l.level !== "info" ? [{ id: l.at * 1000 + i, at: l.at, service: l.service, level: l.level, text: l.text }] : [])).slice(-12),
+      poolSizes: { cart: settings.cart.poolSize, inventory: settings.inventory.poolSize, payments: settings.payments.poolSize },
+      queries: [...this.world.queryCosts].map(([name, q]) => ({ name, pages: q.pages, baselinePages: BASELINE.pages[name] ?? q.pages, plan: q.plan })),
       changes: this.changes.map((c, i) => toChange(`c${i + 1}`, c.at, c.op)),
       canaryPercent: this.world.canaryPercent,
       scenarioId: this.scenario?.id ?? null,
     };
+  }
+
+  /** A failed request first, else the one with the most steps. It changes every four seconds, slow enough to read. */
+  private sample(): LiveRequest | null {
+    if (this.shown && this.now - this.shown.at < 4000) return this.shown.request;
+    const recent = this.records.slice(-20);
+    const pick = recent.findLast((r) => !r.ok && r.spans.length > 1) ?? recent.reduce<RequestRecord | null>((best, r) => (r.spans.length > (best?.spans.length ?? 0) ? r : best), null);
+    if (pick) this.shown = { at: this.now, request: toLiveRequest(pick) };
+    return this.shown?.request ?? null;
   }
 
   // -------------------------------------------------------------- repairs on the live shop
@@ -236,6 +246,20 @@ export class LiveShop {
       this.gauges = this.gauges.filter((g) => g.at > this.now - KEEP_MS);
     }
   }
+}
+
+const MAX_SPANS = 9;
+function toLiveRequest(r: RequestRecord): LiveRequest {
+  return {
+    id: r.id,
+    route: r.route,
+    ok: r.ok,
+    ms: Math.round(r.end - r.at),
+    ...(r.error ? { error: r.error } : {}),
+    ...(r.failedAt ? { failedAt: r.failedAt } : {}),
+    spans: r.spans.slice(0, MAX_SPANS).map((s) => ({ ...s, start: Math.round(s.start - r.at), ms: Math.round(s.ms) })),
+    moreSpans: Math.max(0, r.spans.length - MAX_SPANS),
+  };
 }
 
 export async function applyActions(

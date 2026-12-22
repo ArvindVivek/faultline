@@ -405,13 +405,32 @@ export interface Scenario {
 
 // ---------------------------------------------------------------- live shop feed
 
+/** One finished request with its steps, short enough to send to the screen twice a second. */
+export interface LiveRequest {
+  id: number;
+  route: RouteId;
+  ok: boolean;
+  ms: number;
+  error?: ErrorCode;
+  failedAt?: NodeId;
+  /** Starts are relative to the request. */
+  spans: Span[];
+  moreSpans: number;
+}
+
 export interface LiveTick {
   now: number;
   health: Health;
   nodes: NodeStat[];
   gauge: Gauge;
   series: { at: number; perSec: number; errorRate: number; p95: number }[];
-  recent: { id: number; route: RouteId; ok: boolean; ms: number; error?: ErrorCode }[];
+  recent: LiveRequest[];
+  /** One request worth reading, kept for a few seconds so a person can. */
+  sample: LiveRequest | null;
+  /** Newest last. What customers typed is never in here. */
+  logs: { id: number; at: number; service: ServiceId; level: LogLine["level"]; text: string }[];
+  poolSizes: Gauge["pools"];
+  queries: { name: string; pages: number; baselinePages: number; plan: string }[];
   changes: Change[];
   canaryPercent: number;
   scenarioId: string | null;
