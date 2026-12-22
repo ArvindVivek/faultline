@@ -5,14 +5,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Scenario } from "@/core/types";
-import { useFaultline, useIsMock } from "@/lib/faultline-context";
+import { useFaultline } from "@/lib/faultline-context";
 import { phaseNow, plural, shopSentence, symptom } from "@/lib/format";
 import { BreakPanel } from "./break-panel";
 import { Logo, Mark } from "./logo";
 import { NAV } from "./nav";
 import { Palette } from "./palette";
 import { ShellContext, useShell } from "./shell-context";
-import { Button, cx, Kbd, Skeleton, StatusIcon, Tag, type Status } from "./ui";
+import { Button, cx, Kbd, Skeleton, StatusIcon, type Status } from "./ui";
 
 function isHere(path: string, href: string): boolean {
   return href === "/app" ? path === "/app" : path.startsWith(href);
@@ -29,28 +29,28 @@ export function Shell({ children }: { children: ReactNode }) {
   const [breakOpen, setBreakOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
-  // Set when this visitor breaks the shop. The next new incident is then opened for them.
-  const waitingFor = useRef<{ before: string | null } | null>(null);
-  const activeId = client.active?.id ?? null;
   const { breakShop: start } = client;
   const canBreak = client.status === "ready" && !client.breaking && !client.active;
 
   const breakShop = useCallback(
     (s: Scenario) => {
-      waitingFor.current = { before: activeId };
       setBreakOpen(false);
       setPaletteOpen(false);
       start(s);
       router.push("/app");
     },
-    [activeId, router, start],
+    [router, start],
   );
 
+  // The landing page's button leads straight to the choice of outages.
+  const asked = useRef(false);
   useEffect(() => {
-    if (!waitingFor.current || !activeId || activeId === waitingFor.current.before) return;
-    waitingFor.current = null;
-    router.push(`/app/incidents/${activeId}`);
-  }, [activeId, router]);
+    if (asked.current || !canBreak || new URLSearchParams(window.location.search).get("break") !== "1") return;
+    asked.current = true;
+    window.history.replaceState(null, "", "/app");
+    const t = window.setTimeout(() => setBreakOpen(true), 900);
+    return () => window.clearTimeout(t);
+  }, [canBreak]);
 
   useEffect(() => {
     let goUntil = 0;
@@ -209,7 +209,6 @@ function BottomNav({ path }: { path: string }) {
 function TopBar({ path }: { path: string }) {
   const { openBreak, openPalette } = useShell();
   const { status, breaking, active, engine, stopEngine, resumeEngine } = useFaultline();
-  const mock = useIsMock();
   const here = NAV.find((n) => isHere(path, n.href));
   const id = path.startsWith("/app/incidents/") ? decodeURIComponent(path.split("/")[3] ?? "") : null;
   return (
@@ -230,11 +229,6 @@ function TopBar({ path }: { path: string }) {
           </>
         ) : (
           <span className="truncate">{here?.label}</span>
-        )}
-        {mock && (
-          <Tag className="ml-2" title="Made-up data, used to build and check the screens">
-            Mock<span className="max-sm:hidden">data</span>
-          </Tag>
         )}
       </nav>
       {/* Tablets have no engine status in the side bar, so its switch lives here. */}
@@ -271,7 +265,8 @@ function TopBar({ path }: { path: string }) {
 /** Slim line on every page while an incident is open somewhere else. */
 function OpenIncidentBar({ path }: { path: string }) {
   const { active, engine } = useFaultline();
-  if (!active || active.outcome !== "open" || path === `/app/incidents/${active.id}`) return null;
+  // The live page has the alarm itself, and its own way back to the story.
+  if (!active || active.outcome !== "open" || path === "/app" || path === `/app/incidents/${active.id}`) return null;
   const waiting = active.approval === "waiting";
   return (
     <Link
@@ -284,7 +279,7 @@ function OpenIncidentBar({ path }: { path: string }) {
         <span className="font-medium">{engine === "stopped" ? "Engine stopped" : phaseNow(active)}</span>
         <span className="ml-2 hidden text-ink-2 sm:inline">{symptom(active.facts.fingerprint)}</span>
       </span>
-      <span className="shrink-0 font-medium text-accent">{waiting ? "Decide" : "Open incident"}</span>
+      <span className="shrink-0 font-medium text-accent">{waiting ? "Decide" : "Continue"}</span>
     </Link>
   );
 }
