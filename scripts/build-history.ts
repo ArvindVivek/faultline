@@ -19,11 +19,11 @@ const lessons = JSON.parse(readFileSync(file("../src/data/lessons.json"), "utf8"
  * and a visitor would never see the agents work.
  */
 const PAST: { when: string; title: string; faults: FaultId[]; decoys: DecoyId[]; decline?: boolean }[] = [
-  { when: "2026-12-04T10:12:00-08:00", title: "Product pages stop loading", faults: ["small_pool"], decoys: ["log_setting", "receipt_deploy", "banner_deploy"] },
+  { when: "2026-12-04T10:12:00-08:00", title: "Checkout slows down", faults: ["small_pool"], decoys: ["log_setting", "receipt_deploy", "banner_deploy"] },
   { when: "2026-12-07T19:41:00-08:00", title: "Checkout stalls in the evening", faults: ["slow_bank", "traffic_spike"], decoys: ["banner_deploy", "log_setting"] },
   { when: "2026-12-09T14:05:00-08:00", title: "Shop goes down every few seconds", faults: ["memory_leak", "chatty_deploy"], decoys: ["label_deploy", "banner_deploy"] },
   { when: "2026-12-12T09:26:00-08:00", title: "Slow pages on a busy morning", faults: ["missing_index", "traffic_spike"], decoys: ["label_deploy", "receipt_deploy"], decline: true },
-  { when: "2026-12-15T16:58:00-08:00", title: "Product pages stop loading again", faults: ["small_pool"], decoys: ["label_deploy", "log_setting", "banner_deploy"] },
+  { when: "2026-12-15T16:58:00-08:00", title: "Checkout slows down again", faults: ["small_pool"], decoys: ["label_deploy", "log_setting", "banner_deploy"] },
   { when: "2026-12-17T11:33:00-08:00", title: "Browsing crawls after a release", faults: ["chatty_deploy"], decoys: ["receipt_deploy", "log_setting", "banner_deploy"] },
   { when: "2026-12-20T20:14:00-08:00", title: "Orders fail during the sale", faults: ["short_timeout", "traffic_spike"], decoys: ["log_setting", "label_deploy"] },
 ];
