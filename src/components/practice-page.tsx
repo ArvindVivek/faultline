@@ -1,25 +1,33 @@
 "use client";
 
-import { Check, CircleHelp, X, type LucideIcon } from "lucide-react";
+import { Check, CircleHelp, ShieldX, X, type LucideIcon } from "lucide-react";
 import benchJson from "@/data/bench.json";
 import exam1Json from "@/data/exam-1.json";
 import exam2Json from "@/data/exam-2.json";
+import exam3Json from "@/data/exam-3.json";
 import practiceJson from "@/data/practice.json";
+import sweepJson from "@/data/sweep.json";
 import type { BenchData, BenchRow, PracticeData, PracticeVersion } from "@/lib/client-types";
 import { useIsMock } from "@/lib/faultline-context";
 import { plural } from "@/lib/format";
 import { MOCK_BENCH, MOCK_PRACTICE } from "@/lib/mock-client";
+import { Explained } from "./explained";
+import { SweepSection, type SweepData } from "./sweep";
 import { cx, Empty, PageHead, Tag } from "./ui";
 
 const BENCH = benchJson as unknown as BenchData;
 const EXAM_1 = exam1Json as unknown as BenchData;
 const EXAM_2 = exam2Json as unknown as BenchData;
+const EXAM_3 = exam3Json as unknown as BenchData;
 const PRACTICE = practiceJson as unknown as PracticeData;
+const SWEEP = sweepJson as unknown as SweepData;
 
+/** "wrong_proof": a wrong cause passed as proven, and testing the repair caught it. */
 type Result = BenchRow["results"][string];
 const RESULT: Record<Result, { word: string; icon: LucideIcon; className: string }> = {
   right: { word: "Right", icon: Check, className: "text-ink font-medium" },
   wrong: { word: "Wrong", icon: X, className: "text-ink-2" },
+  wrong_proof: { word: "Proved wrongly, repair failed", icon: ShieldX, className: "text-ink font-medium" },
   unsure: { word: "Did not say", icon: CircleHelp, className: "text-ink-3" },
 };
 
@@ -38,6 +46,7 @@ export function PracticePage() {
       <PageHead title="Practice">
         A drill is an outage where we already know the true cause, because we caused it. Drills show how often each method is right, and which advice makes the agents better.
       </PageHead>
+      <SweepSection data={SWEEP} measured={date(SWEEP.generatedAt) && `Measured in ${date(SWEEP.generatedAt)}.`} />
       <BenchSection data={bench} />
       <EarlierExams latest={bench} />
       <PracticeSection data={practice} />
@@ -49,8 +58,8 @@ function Mark({ result }: { result: Result | undefined }) {
   if (!result) return <span className="text-ink-3">Not run</span>;
   const r = RESULT[result];
   return (
-    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap", r.className)}>
-      <r.icon size={13} strokeWidth={result === "right" ? 3 : 2} aria-hidden />
+    <span className={cx("inline-flex gap-1.5", result === "wrong_proof" ? "max-w-32 items-start" : "items-center whitespace-nowrap", r.className)}>
+      <r.icon size={13} className={cx("shrink-0", result === "wrong_proof" && "mt-px")} strokeWidth={result === "right" ? 3 : 2} aria-hidden />
       {r.word}
     </span>
   );
@@ -83,7 +92,8 @@ function BenchSection({ data }: { data: BenchData }) {
               <span className="text-2xl font-semibold tracking-[-0.02em]">{count(m.id, "right")}</span>
               <span className="text-ink-2"> of {rows.length} right</span>
               <span className="mt-0.5 block text-xs text-ink-2">
-                {count(m.id, "wrong")} wrong, {count(m.id, "unsure")} did not say
+                {count(m.id, "wrong") + count(m.id, "wrong_proof")} wrong, {count(m.id, "unsure")} did not say
+                {count(m.id, "wrong_proof") > 0 && <span className="block">{count(m.id, "wrong_proof")} of the wrong ones passed as proven, then the repair test failed</span>}
               </span>
               <span className="mt-1.5 block text-xs text-ink-3">{m.what}</span>
             </dd>
@@ -107,10 +117,12 @@ function BenchSection({ data }: { data: BenchData }) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.drillId} className="border-b last:border-b-0">
-                <th scope="row" className="px-4 py-2.5 font-normal sm:px-6">
-                  <span className="font-medium">{r.title}</span>
-                  {r.combined && <Tag className="ml-2">Two causes</Tag>}
-                  <span className="block text-xs text-ink-2">{r.truth.join(" + ")}</span>
+                <th scope="row" className="min-w-44 px-4 py-2.5 font-normal sm:px-6">
+                  <span className="mr-2 font-medium">{r.title}</span>
+                  {r.combined && <Tag>Two causes</Tag>}
+                  <span className="block text-xs text-ink-2">
+                    <Explained text={r.truth.join(" + ")} />
+                  </span>
                 </th>
                 {methods.map((m) => (
                   <td key={m.id} className="px-3 py-2.5 text-xs last:pr-6">
@@ -130,19 +142,24 @@ function BenchSection({ data }: { data: BenchData }) {
 }
 
 /** Exams that exposed flaws. They stay public, because a fix made after seeing them cannot be graded on them. */
-const EARLIER: { data: BenchData; found: string }[] = [
+const EXAMS: { data: BenchData; found: string }[] = [
   { data: EXAM_1, found: "One of our extra tests could reject a true cause by luck, and a slow bank was measured as faster than it was." },
-  { data: EXAM_2, found: "Once, half of a two-part cause passed as proven, and the repair test stopped it. We also had no single repair for a bug and an outside failure together." },
+  { data: EXAM_2, found: "Half of a two-part cause was proven once, and the failed repair exposed it. We also had no single repair for a bug and an outside failure together." },
+  { data: EXAM_3, found: "One second fault showed in only two of three copies, so nothing was claimed. A review then found half proofs outside the exams, and copies now run much longer." },
 ];
+const NEWEST = "The table above. Written after those fixes and before they were graded. It leans on outages with two causes.";
+const COUNT = ["No", "One", "Two", "Three", "Four"];
 
 function EarlierExams({ latest }: { latest: BenchData }) {
   if (latest.rows.length === 0) return null;
-  const exams = [...EARLIER, { data: latest, found: "The table above. Written after those fixes and before they were graded." }];
-  const right = (d: BenchData, id: string) => d.rows.filter((r) => r.results[id] === "right").length;
+  // Until the newest exam is graded, the table above still holds the one before it.
+  const graded = EXAMS.every((e) => e.data.generatedAt !== latest.generatedAt);
+  const exams = graded ? [...EXAMS, { data: latest, found: NEWEST }] : EXAMS;
+  const count = (d: BenchData, id: string, r: Result) => d.rows.filter((x) => x.results[id] === r).length;
   return (
     <section aria-labelledby="exams" className="border-b px-4 py-5 sm:px-6">
       <h2 id="exams" className="text-base">
-        All three exams, including the ones we did worse on
+        All {(COUNT[exams.length] ?? String(exams.length)).toLowerCase()} exams, including the ones we did worse on
       </h2>
       <p className="mt-0.5 max-w-[78ch] text-ink-2">
         In a shop this small, one strong AI that reads everything is very good at naming the cause. It cannot show that it is right, and it has not tested a repair. Faultline does both, and says so when it cannot. Each time an exam exposed a flaw, we fixed it and wrote a new exam.
@@ -152,9 +169,10 @@ function EarlierExams({ latest }: { latest: BenchData }) {
           <li key={i} className="grid gap-x-6 gap-y-1 py-3 sm:grid-cols-[80px_200px_1fr]">
             <span className="font-medium">Exam {i + 1}</span>
             <span className="text-ink-2">
-              Faultline {right(data, "faultline")} of {data.rows.length}
+              Faultline {count(data, "faultline", "right")} of {data.rows.length}
+              {count(data, "faultline", "wrong_proof") > 0 && <span className="block text-xs">{count(data, "faultline", "wrong_proof")} proved wrongly</span>}
               <span className="block">
-                One AI {right(data, "solo")} of {data.rows.length}
+                One AI {count(data, "solo", "right")} of {data.rows.length}
               </span>
             </span>
             <span className="text-ink-2">{found}</span>

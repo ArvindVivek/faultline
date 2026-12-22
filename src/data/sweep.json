@@ -1,0 +1,501 @@
+{
+ "generatedAt": "2026-12-22T07:22:21.649Z",
+ "note": "Each outage ran once with one misleading change and no AI. The same set was used to find and fix a flaw, so it shows coverage, not a score on unseen problems.",
+ "before": {
+  "right": 42,
+  "half": 6,
+  "none": 7
+ },
+ "after": {
+  "right": 55,
+  "half": 0,
+  "none": 0
+ },
+ "rows": [
+  {
+   "title": "Connection leak",
+   "truth": [
+    "Connection leak"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Too few connections",
+   "truth": [
+    "Too few connections"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Traffic spike",
+   "truth": [
+    "Traffic spike"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Rounding bug + Connection leak",
+   "truth": [
+    "Connection leak",
+    "Rounding bug"
+   ],
+   "before": "none",
+   "after": "right"
+  },
+  {
+   "title": "Connection leak + Impatient timeout",
+   "truth": [
+    "Connection leak",
+    "Impatient timeout"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Rounding bug + Missing index",
+   "truth": [
+    "Missing index",
+    "Rounding bug"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Missing index + Impatient timeout",
+   "truth": [
+    "Missing index",
+    "Impatient timeout"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Memory leak + Too few connections",
+   "truth": [
+    "Memory leak",
+    "Too few connections"
+   ],
+   "before": "half",
+   "after": "right"
+  },
+  {
+   "title": "Memory leak + Traffic spike",
+   "truth": [
+    "Memory leak",
+    "Traffic spike"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Rounding bug + Slow bank",
+   "truth": [
+    "Rounding bug",
+    "Slow bank"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Too many queries + Too few connections",
+   "truth": [
+    "Too few connections",
+    "Too many queries"
+   ],
+   "before": "none",
+   "after": "right"
+  },
+  {
+   "title": "Too few connections + Payments starved",
+   "truth": [
+    "Too few connections",
+    "Payments starved"
+   ],
+   "before": "half",
+   "after": "right"
+  },
+  {
+   "title": "Too many queries + Payments starved",
+   "truth": [
+    "Too many queries",
+    "Payments starved"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Impatient timeout + Traffic spike",
+   "truth": [
+    "Impatient timeout",
+    "Traffic spike"
+   ],
+   "before": "half",
+   "after": "right"
+  },
+  {
+   "title": "Missing index",
+   "truth": [
+    "Missing index"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Too many queries",
+   "truth": [
+    "Too many queries"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Payments starved",
+   "truth": [
+    "Payments starved"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Connection leak + Too few connections",
+   "truth": [
+    "Connection leak",
+    "Too few connections"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Connection leak + Traffic spike",
+   "truth": [
+    "Connection leak",
+    "Traffic spike"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Missing index + Too few connections",
+   "truth": [
+    "Missing index",
+    "Too few connections"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Missing index + Traffic spike",
+   "truth": [
+    "Missing index",
+    "Traffic spike"
+   ],
+   "before": "half",
+   "after": "right"
+  },
+  {
+   "title": "Too many queries + Memory leak",
+   "truth": [
+    "Memory leak",
+    "Too many queries"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Memory leak + Payments starved",
+   "truth": [
+    "Memory leak",
+    "Payments starved"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Rounding bug + Impatient timeout",
+   "truth": [
+    "Rounding bug",
+    "Impatient timeout"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Slow bank + Too few connections",
+   "truth": [
+    "Too few connections",
+    "Slow bank"
+   ],
+   "before": "half",
+   "after": "right"
+  },
+  {
+   "title": "Too many queries + Slow bank",
+   "truth": [
+    "Too many queries",
+    "Slow bank"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Impatient timeout + Slow bank",
+   "truth": [
+    "Slow bank",
+    "Impatient timeout"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Impatient timeout + Payments starved",
+   "truth": [
+    "Impatient timeout",
+    "Payments starved"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Memory leak",
+   "truth": [
+    "Memory leak"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Slow bank",
+   "truth": [
+    "Slow bank"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Connection leak + Missing index",
+   "truth": [
+    "Connection leak",
+    "Missing index"
+   ],
+   "before": "none",
+   "after": "right"
+  },
+  {
+   "title": "Too many queries + Connection leak",
+   "truth": [
+    "Connection leak",
+    "Too many queries"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Connection leak + Payments starved",
+   "truth": [
+    "Connection leak",
+    "Payments starved"
+   ],
+   "before": "none",
+   "after": "right"
+  },
+  {
+   "title": "Too many queries + Missing index",
+   "truth": [
+    "Missing index",
+    "Too many queries"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Missing index + Payments starved",
+   "truth": [
+    "Missing index",
+    "Payments starved"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Memory leak + Slow bank",
+   "truth": [
+    "Memory leak",
+    "Slow bank"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Rounding bug + Too few connections",
+   "truth": [
+    "Rounding bug",
+    "Too few connections"
+   ],
+   "before": "none",
+   "after": "right"
+  },
+  {
+   "title": "Rounding bug + Traffic spike",
+   "truth": [
+    "Rounding bug",
+    "Traffic spike"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Impatient timeout + Too few connections",
+   "truth": [
+    "Too few connections",
+    "Impatient timeout"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Too many queries + Impatient timeout",
+   "truth": [
+    "Too many queries",
+    "Impatient timeout"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Slow bank + Traffic spike",
+   "truth": [
+    "Slow bank",
+    "Traffic spike"
+   ],
+   "before": "half",
+   "after": "right"
+  },
+  {
+   "title": "Payments starved + Traffic spike",
+   "truth": [
+    "Traffic spike",
+    "Payments starved"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Rounding bug",
+   "truth": [
+    "Rounding bug"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Impatient timeout",
+   "truth": [
+    "Impatient timeout"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Connection leak + Memory leak",
+   "truth": [
+    "Connection leak",
+    "Memory leak"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Connection leak + Slow bank",
+   "truth": [
+    "Connection leak",
+    "Slow bank"
+   ],
+   "before": "none",
+   "after": "right"
+  },
+  {
+   "title": "Memory leak + Missing index",
+   "truth": [
+    "Missing index",
+    "Memory leak"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Missing index + Slow bank",
+   "truth": [
+    "Missing index",
+    "Slow bank"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Rounding bug + Memory leak",
+   "truth": [
+    "Memory leak",
+    "Rounding bug"
+   ],
+   "before": "none",
+   "after": "right"
+  },
+  {
+   "title": "Memory leak + Impatient timeout",
+   "truth": [
+    "Memory leak",
+    "Impatient timeout"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Rounding bug + Too many queries",
+   "truth": [
+    "Rounding bug",
+    "Too many queries"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Rounding bug + Payments starved",
+   "truth": [
+    "Rounding bug",
+    "Payments starved"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Too few connections + Traffic spike",
+   "truth": [
+    "Too few connections",
+    "Traffic spike"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Too many queries + Traffic spike",
+   "truth": [
+    "Too many queries",
+    "Traffic spike"
+   ],
+   "before": "right",
+   "after": "right"
+  },
+  {
+   "title": "Slow bank + Payments starved",
+   "truth": [
+    "Slow bank",
+    "Payments starved"
+   ],
+   "before": "right",
+   "after": "right"
+  }
+ ]
+}
