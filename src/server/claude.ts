@@ -13,9 +13,15 @@ const PRICE = {
 /** Covers thinking as well as the answer. Answers are a few short sentences. */
 const MAX_TOKENS = { "claude-haiku-5-5": 4000, "claude-opus-5-6": 3000 } as const;
 
-export function worstCaseUsd(step: StepId, inputChars: number): number {
+/** Plain text is near 4 characters a token, so 2.5 is generous. Anything else is counted as a token per byte. */
+const mostTokens = (text: string) => {
+  const plain = text.replace(/[^\x20-\x7e]/g, "").length;
+  return plain / 2.5 + (Buffer.byteLength(text) - plain);
+};
+
+export function worstCaseUsd(step: StepId, input: string): number {
   const model = MODELS[STEPS[step].agent];
-  const tokensIn = (inputChars + PROMPTS[step].length) / 2.5 + 1000; // generous: real text is nearer 4 characters a token
+  const tokensIn = mostTokens(input) + mostTokens(PROMPTS[step]) + 1000;
   return (tokensIn * PRICE[model].in + MAX_TOKENS[model] * PRICE[model].out) / 1e6;
 }
 
@@ -41,6 +47,9 @@ export async function askClaude(step: StepId, input: string): Promise<Asked> {
   const parsed = STEPS[step].schema.safeParse(safeJson(text));
   return { output: parsed.success ? parsed.data : null, usd };
 }
+
+/** The API answered with a refusal to run the call: bad request, rate limit or overload. */
+export const wasNotBilled = (e: unknown): boolean => e instanceof Anthropic.APIError && typeof e.status === "number" && e.status >= 400;
 
 function safeJson(text: string): unknown {
   try {

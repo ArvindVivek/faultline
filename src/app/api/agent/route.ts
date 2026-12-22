@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { LIMITS, STEP_IDS, type StepId } from "@/agents/contracts";
 import { answerKey } from "@/core/engine/ask";
 import { canonical } from "@/core/engine/hash";
-import { askClaude, worstCaseUsd } from "@/server/claude";
+import { askClaude, wasNotBilled, worstCaseUsd } from "@/server/claude";
+import { INPUTS } from "@/server/inputs";
 import { reserve, saveAnswer, savedAnswer, settle } from "@/server/store";
 
 export const maxDuration = 60;
@@ -12,11 +13,11 @@ const refuse = (status: number, reason: string) => Response.json({ reason }, { s
 /**
  * Answers one agent step: from a saved answer when the same question was asked before, otherwise
  * from Claude if the budget allows. Any refusal is safe, because the engine carries on with rules.
- * Callers send evidence only. The instructions live here, so this is not a general AI proxy.
+ * Callers send evidence in a fixed shape. The instructions live here.
  */
 export async function POST(req: Request): Promise<Response> {
   const origin = req.headers.get("origin");
-  if (origin && new URL(origin).host !== req.headers.get("host")) return refuse(403, "origin");
+  if (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.get("host"))) return refuse(403, "origin");
 
   const text = await req.text();
   if (text.length > LIMITS.inputChars + 200) return refuse(413, "too_long");
@@ -26,7 +27,7 @@ export async function POST(req: Request): Promise<Response> {
   } catch {
     return refuse(400, "bad_json");
   }
-  if (!body || !STEP_IDS.includes(body.step as StepId) || !body.input || typeof body.input !== "object") return refuse(400, "bad_step");
+  if (!body || !STEP_IDS.includes(body.step as StepId) || !INPUTS[body.step as StepId].safeParse(body.input).success) return refuse(400, "bad_step");
   const step = body.step as StepId;
   const input = canonical(body.input);
 
@@ -35,18 +36,20 @@ export async function POST(req: Request): Promise<Response> {
   if (saved) return Response.json({ output: saved, source: "cached" });
   if (!process.env.ANTHROPIC_API_KEY) return refuse(503, "no_key");
 
-  const held = worstCaseUsd(step, input.length);
-  const allowed = await reserve(visitorHash(req), held);
+  const visitor = visitorHash(req);
+  const held = worstCaseUsd(step, input);
+  const allowed = await reserve(visitor, held);
   if (allowed !== "ok") return refuse(429, allowed);
 
   try {
     const { output, usd } = await askClaude(step, input);
-    await settle(held, usd);
+    await settle(visitor, held, usd);
     if (!output) return refuse(502, "no_answer");
     await saveAnswer(key, step, output);
     return Response.json({ output, source: "live" });
   } catch (e) {
-    // The hold stays: after an error we cannot know whether the call was billed.
+    // After a timeout or a lost connection we cannot know whether the call was billed, so the hold stays.
+    if (wasNotBilled(e)) await settle(visitor, held, 0);
     console.error("agent step failed", step, e instanceof Error ? e.name : "unknown");
     return refuse(502, "ai_error");
   }
