@@ -123,9 +123,12 @@ function facts(s: Story, o: ScriptOptions): IncidentFacts {
   };
 }
 
-function pass(s: Story, seed: number, fails: boolean, startAt: number, breaksAt: number) {
+/** How long a copy goes on after the recording: all the way when healthy, less when it fails. */
+const GOES_ON = { healthy: 45_000, failed: 12_000 };
+
+function pass(s: Story, seed: number, fails: boolean, startAt: number, breaksAt: number, length = s.tapeEnd) {
   const usual = s.fingerprint.route === "checkout" ? 212 : 70;
-  const seconds = Math.round(s.tapeEnd / 1000);
+  const seconds = Math.round(length / 1000);
   return Array.from({ length: seconds }, (_, i) => {
     const n = noise(seed + i * 3.7);
     const into = fails ? Math.max(0, Math.min(1, (i * 1000 - breaksAt) / 7000)) : 0;
@@ -147,14 +150,14 @@ function runOf(s: Story, spec: RunSpec, repaired = false): RunResult {
   let failed = first;
   if (twoPasses) {
     const second = spec.arm === "putback" ? true : !repaired;
-    series = [...series, ...pass(s, seed + 9, second, s.tapeEnd, 5000)];
+    series = [...series, ...pass(s, seed + 9, second, s.tapeEnd, 2000, second ? GOES_ON.failed : GOES_ON.healthy)];
     failed = second;
-  }
+  } else if (!first && spec.arm !== "untouched") series = [...series, ...pass(s, seed + 9, false, s.tapeEnd, 0, GOES_ON.healthy)];
   return {
     spec,
     failed,
     fingerprint: failed ? { ...s.fingerprint, errorRate: round(s.fingerprint.errorRate * (0.92 + noise(seed) * 0.14), 2) } : null,
-    ...(twoPasses ? { midFailed: first } : {}),
+    ...(twoPasses ? { midFailed: first, changedAt: s.tapeEnd } : {}),
     series,
     requests: (twoPasses ? 2 : 1) * (1180 + spec.variant * 6),
     wallMs: 1300 + Math.round(noise(seed) * 900),
@@ -203,8 +206,11 @@ export function buildScript(s: Story, o: ScriptOptions): Step[] {
   finish(600, "data", 4600);
 
   s.rounds.forEach((theories, r) => {
-    start(400, "lead", r + 1);
-    finish(1500, "lead", 5200, r + 1);
+    const thinks = r === 0 ? "lead" : theories[0]?.from === "lead_revised" ? "lead_revised" : null;
+    if (thinks) {
+      start(400, thinks);
+      finish(1500, thinks, 5200);
+    }
     put(200, { type: "theories", key: `theories:${r + 1}`, round: r + 1, theories });
     if (r === 0) {
       batch(three("untouched", [], []));
@@ -237,7 +243,7 @@ export function buildScript(s: Story, o: ScriptOptions): Step[] {
       type: "closed",
       key: "closed",
       outcome: "needs_person",
-      summary: "No theory passed the experiments after two rounds. Nothing was changed in the live shop.",
+      summary: "No theory passed the experiments after every round. Nothing was changed in the live shop.",
     });
     return steps;
   }

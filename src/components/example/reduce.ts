@@ -1,6 +1,6 @@
 import type { IncidentView, JournalEvent, JournalRow } from "@/core/types";
 
-/** Builds an example view from example events. Used by the landing page example and the mock only. */
+/** Builds an example view from example events. Used by the mock only. */
 export function exampleView(rows: JournalRow[]): IncidentView | null {
   const first = rows[0]?.event;
   if (first?.type !== "opened") return null;
@@ -34,7 +34,7 @@ function apply(v: IncidentView, e: JournalEvent): void {
   switch (e.type) {
     case "agent_started":
       v.agents[e.agent] = { status: "running", answer: null };
-      if (e.agent === "lead") v.phase = "theorize";
+      if (e.agent === "lead" || e.agent === "lead_revised") v.phase = "theorize";
       if (e.agent === "skeptic") v.phase = "challenge";
       if (e.agent === "fixer") v.phase = "repair";
       break;

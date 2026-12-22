@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { REAL_EXAMPLE } from "@/components/example/real";
 import { FourCopies } from "@/components/landing/four-copies";
 import { HeroTrace } from "@/components/landing/hero-trace";
 import { ProductExample } from "@/components/landing/product-example";
@@ -56,21 +57,26 @@ export default function Landing() {
         </section>
         <HeroTrace />
 
+        {REAL_EXAMPLE && (
         <section className={`${WRAP} pt-20 sm:pt-28`}>
           <h2 className="max-w-[24ch] text-[clamp(26px,3.6vw,38px)] leading-[1.12] tracking-[-0.03em]">The last change is the first suspect. It is often innocent.</h2>
-          <p className="mt-3 max-w-[62ch] text-base text-ink-2">Here the banner went live just before checkout broke. The experiments cleared it and found the real cause, a deploy from half a minute earlier.</p>
+          <p className="mt-3 max-w-[62ch] text-base text-ink-2">Here a banner went live seconds before adding to cart broke. The experiments cleared it and found the real cause, an earlier change to the cart.</p>
           <div className="mt-9">
-            <ProductExample />
+            <ProductExample view={REAL_EXAMPLE} />
           </div>
         </section>
+        )}
 
+        {REAL_EXAMPLE && (
         <section className={`${WRAP} pt-24 sm:pt-32`}>
           <h2 className="max-w-[24ch] text-[clamp(26px,3.6vw,38px)] leading-[1.12] tracking-[-0.03em]">Four copies of one outage</h2>
           <p className="mt-3 max-w-[62ch] text-base text-ink-2">Every copy gets the same requests. Only one thing differs. A cause is proven when all four come out exactly like this, and it can also break a healthy copy on its own.</p>
           <div className="mt-9">
-            <FourCopies />
+            <FourCopies view={REAL_EXAMPLE} />
           </div>
+          <p className="mt-3 text-xs text-ink-3">A real run, recorded. Lines show the share of all requests that failed.</p>
         </section>
+        )}
 
         <section className={`${WRAP} pt-24 sm:pt-32`}>
           <div className="grid gap-10 border-t pt-10 md:grid-cols-3">

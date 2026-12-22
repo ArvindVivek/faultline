@@ -85,6 +85,7 @@ export const LEAK: Story = {
       ],
     },
     lead: { summary: "Three theories, one for each change in the window.", findings: [], tools: [] },
+    lead_revised: { summary: "Checkout still fails without the banner and without the detailed logs, so I now suspect the receipt lookup.", findings: [], tools: [] },
     skeptic: {
       summary: "If the receipt lookup is the cause, any shoppers are fine without it, and removing the banner must not help.",
       findings: [{ text: "Two extra tests asked for: different shoppers without the lookup, and the lookup without the banner.", evidence: ["c1", "c3"], confidence: "medium" }],
@@ -182,6 +183,15 @@ export const INDEX: Story = {
   options: [INDEX_REPAIR],
 };
 
+/** Both first theories fail, and the Lead finds the cause at its second look. */
+export const SECOND_LOOK: Story = {
+  ...LEAK,
+  rounds: [
+    LEAK.rounds[0]!.filter((t) => t.suspects[0] !== "c1"),
+    [{ id: "r1", suspects: ["c1"], from: "lead_revised", claim: "The receipt lookup keeps database connections until none are left.", prediction: "Without the lookup, Payments never runs out of connections." }],
+  ],
+};
+
 export const UNPROVEN: Story = {
   ...LEAK,
   title: "Checkout is failing now and then",
@@ -191,8 +201,9 @@ export const UNPROVEN: Story = {
   rounds: [
     [
       { id: "t1", suspects: ["c3"], from: "lead", claim: "The holiday banner deploy broke checkout.", prediction: "Without the banner, checkout stays healthy." },
-      { id: "t2", suspects: ["c1"], from: "lead", claim: "The receipt lookup keeps database connections.", prediction: "Without the lookup, checkout stays healthy." },
+      { id: "t2", suspects: ["c2"], from: "lead", claim: "Detailed cart logs slowed the shop down.", prediction: "With normal logs, checkout stays healthy." },
     ],
+    [{ id: "r1", suspects: ["c1"], from: "lead_revised", claim: "The receipt lookup keeps database connections.", prediction: "Without the lookup, checkout stays healthy." }],
     [{ id: "t3", suspects: ["c1", "c2"], from: "combination", claim: "The receipt lookup and the detailed logs only cause trouble together.", prediction: "Without both, checkout stays healthy." }],
   ],
 };
