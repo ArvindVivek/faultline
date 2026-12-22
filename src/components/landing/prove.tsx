@@ -104,8 +104,8 @@ function Verdict({ code }: { code: CodeLine[] }) {
   return (
     <Panel className="mt-6" icon={<FileCode2 size={13} />} title={<span className="num text-ink">src/core/verdict.ts</span>} meta={`lines ${code[0]!.n} to ${code.at(-1)!.n}`}>
       {/* Long lines scroll inside the panel, as in an editor, so keyboards must be able to reach it. */}
-      <div tabIndex={0} role="region" aria-label="The code that decides" className="scroll-quiet overflow-x-auto">
-        <pre className="w-max min-w-full py-2.5 font-mono text-xs leading-5">
+      <pre tabIndex={0} role="region" aria-label="The code that decides" className="scroll-quiet overflow-x-auto py-2.5 font-mono text-xs leading-5">
+        <div className="w-max min-w-full">
           {code.map((l) => (
             <div key={l.n} className={cx("lp-code", l.ended.length > 0 && "lp-code-hit")}>
               <span aria-hidden className="pr-4 text-right text-ink-3 select-none">{l.n}</span>
@@ -116,8 +116,8 @@ function Verdict({ code }: { code: CodeLine[] }) {
               </span>
             </div>
           ))}
-        </pre>
-      </div>
+        </div>
+      </pre>
     </Panel>
   );
 }
