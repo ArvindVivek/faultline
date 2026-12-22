@@ -2,7 +2,7 @@
  * The practice arena, run offline.
  *   practice  A Saboteur invents outages, a Coach writes advice from what the Lead got wrong,
  *             and advice is kept only if it fixes some drills and breaks none.
- *   exam 1|2  Twelve fixed outages that practice never saw, answered by each method.
+ *   exam 1-3  Twelve fixed outages that practice never saw, answered by each method.
  * AI answers come from headless Claude Code and are saved, so a rerun repeats the same result.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -168,7 +168,7 @@ const SOLO = PROMPTS["lead.theories"].replace(/Your job:[\s\S]*/, "")
   .replace(/You suggest\.[^\n]*never claim certainty\./, "Read all the evidence and name the cause yourself.") +
   `Answer with the change ids that together caused the outage: one id, or two if both were needed or both did damage. If you truly cannot tell, answer with an empty list.`;
 
-async function exam(number: 1 | 2): Promise<void> {
+async function exam(number: 1 | 2 | 3): Promise<void> {
   const EXAM = EXAMS[number - 1]!;
   const lessons = JSON.parse(readFileSync(file("../src/data/lessons.json"), "utf8")) as string[];
   const mark = (got: string[], truth: string[]) => (got.length === 0 ? "unsure" : sameSet(got, truth) ? "right" : "wrong") as "right" | "wrong" | "unsure";
@@ -220,7 +220,7 @@ async function exam(number: 1 | 2): Promise<void> {
     ],
     rows,
   };
-  writeFileSync(file(number === 2 ? "../src/data/bench.json" : "./data/exam-1-after-fix.json"), `${JSON.stringify(data, null, 1)}\n`);
+  writeFileSync(file(number === 3 ? "../src/data/bench.json" : `./data/exam-${number}-again.json`), `${JSON.stringify(data, null, 1)}\n`);
   console.log(data.note);
 }
 
@@ -236,6 +236,6 @@ async function soloEvidence(s: Scenario): Promise<unknown> {
 }
 
 if (process.argv[2] === "practice") await practice();
-else if (process.argv[2] === "exam") await exam(process.argv[3] === "1" ? 1 : 2);
+else if (process.argv[2] === "exam") await exam(process.argv[3] === "1" ? 1 : process.argv[3] === "2" ? 2 : 3);
 else throw new Error("say practice or exam");
 process.exit(0);

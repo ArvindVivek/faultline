@@ -1,0 +1,304 @@
+{
+ "9bbe9aeda4158d8490318035e77631f6a553ed5bc346a522c1a8749e33bd78ab": {
+  "outages": [
+   {
+    "faults": [
+     "small_pool",
+     "traffic_spike"
+    ],
+    "misleading": [
+     "banner_deploy",
+     "receipt_deploy",
+     "log_setting"
+    ]
+   },
+   {
+    "faults": [
+     "slow_bank",
+     "smaller_payment_pool"
+    ],
+    "misleading": [
+     "receipt_deploy",
+     "label_deploy"
+    ]
+   },
+   {
+    "faults": [
+     "chatty_deploy",
+     "traffic_spike"
+    ],
+    "misleading": [
+     "banner_deploy",
+     "label_deploy",
+     "receipt_deploy"
+    ]
+   },
+   {
+    "faults": [
+     "missing_index",
+     "small_pool"
+    ],
+    "misleading": [
+     "label_deploy",
+     "log_setting"
+    ]
+   },
+   {
+    "faults": [
+     "connection_leak",
+     "slow_bank"
+    ],
+    "misleading": [
+     "banner_deploy",
+     "receipt_deploy",
+     "log_setting"
+    ]
+   },
+   {
+    "faults": [
+     "memory_leak",
+     "traffic_spike"
+    ],
+    "misleading": [
+     "banner_deploy",
+     "label_deploy",
+     "receipt_deploy",
+     "log_setting"
+    ]
+   }
+  ]
+ },
+ "b6a79d7d333cbfe6a781456aa90023a18c0def2f4070e3631e55c5826be5ecda": {
+  "outages": [
+   {
+    "faults": [
+     "slow_bank",
+     "small_pool"
+    ],
+    "misleading": [
+     "receipt_deploy",
+     "banner_deploy",
+     "log_setting"
+    ]
+   },
+   {
+    "faults": [
+     "connection_leak",
+     "smaller_payment_pool"
+    ],
+    "misleading": [
+     "label_deploy",
+     "receipt_deploy"
+    ]
+   },
+   {
+    "faults": [
+     "slow_bank",
+     "traffic_spike"
+    ],
+    "misleading": [
+     "receipt_deploy",
+     "label_deploy",
+     "log_setting"
+    ]
+   },
+   {
+    "faults": [
+     "memory_leak",
+     "slow_bank"
+    ],
+    "misleading": [
+     "receipt_deploy",
+     "banner_deploy"
+    ]
+   },
+   {
+    "faults": [
+     "short_timeout",
+     "smaller_payment_pool"
+    ],
+    "misleading": [
+     "receipt_deploy",
+     "label_deploy",
+     "banner_deploy"
+    ]
+   },
+   {
+    "faults": [
+     "connection_leak",
+     "missing_index"
+    ],
+    "misleading": [
+     "label_deploy",
+     "banner_deploy",
+     "log_setting"
+    ]
+   }
+  ]
+ },
+ "f3757f72eebee6dfacb0c066e6071c7a2385fa8fd7a7272f7793c9ba15939f63": {
+  "advice": "Outages often need two causes together. Don't stop at the obvious one: also name the other change that could affect load, latency, timeouts, capacity, memory or queries, even in another service. Ignore cosmetic wording, label, banner and logging changes."
+ },
+ "7a43924a9c132c5a04033a0c287e9e954fe1a28be28617d25631dc7c2de231d4": {
+  "advice": "Always name exactly two causes, never one. After picking the obvious change, add the most suspicious remaining one: behavior, caching, config-value, database, traffic or dependency changes, even if seemingly unrelated. Skip wording, labels, banners, logging."
+ },
+ "4383ced66976363e4601c71255fe3d61183bf47568cda8abb558d16594263475": {
+  "advice": "Before answering, check every earlier change that alters behavior, caching, timeouts, dependencies or load. If one precedes your main suspect, list both as joint causes, even when one alone seems sufficient. Exclude cosmetic or logging changes."
+ },
+ "1210ef58cd6bed73c0b16cc263f1629db7fa4c13268f3e66aa6e587d6ca2f999": {
+  "advice": "Sort changes into harmless (wording, labels, banners, log levels) and risky (code behavior, caching, settings, migrations, slow dependencies, traffic). Your first theory should list every risky change together, not only the one best matching the error."
+ },
+ "b755fc58705b001d5309a5c67c413b6ee82497391afc8dc37fff52ac8c2a40f5": {
+  "reasoning": "The cause is c2. At 5 s it made the gateway keep every rendered product page in memory. Each page is stored under a new key for every request, and nothing is ever removed, so memory only grows.\n\nGateway memory was steady at 180 MB until c2. It then rose to 236, 348 and 453 MB, and the gateway ran out of memory at 516 MB (the limit is 512 MB) and restarted. Every shop request goes through the gateway, so browse, add_to_cart and checkout all failed with RESTARTING while it was down.\n\nAfter the restart, memory began at 201 MB and climbed again to 376 MB. The leak is still there, so the gateway will probably crash again unless c2 is undone.\n\nThe other changes do not fit. c1 only made cart logging more detailed, and cart stayed healthy. c3 and c4 only changed wording. They went live just before the errors, but memory was already climbing by then. The database queries, inventory, payments and the bank all looked normal.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "246ffc1f86c659a90dc70274e1cc5303a9b1eb969ef5d45d731a881b3a6ac64e": {
+  "reasoning": "The cause is c3, the coupon check added to cart at 5 s. Cart borrows a database connection, then checks the coupon. If the coupon is not valid, the code returns early and never gives the connection back. Each such request loses one connection for good.\n\nThe evidence fits. Cart's connections in use were 0 until c3, then climbed steadily from about 6 s: 2, 4, 7, 8, 10. They stayed at 10, which appears to be the pool's limit. From about 15 s, every add_to_cart request waited 1 second for a free connection and failed with POOL_TIMEOUT.\n\nPostgres itself is healthy: its queries are fast and read the normal number of pages. Inventory and payments, which have their own connections, still work.\n\nc4 (a banner) and c5 (more detailed cart logs) landed just before the errors began, but the connections were already running out by then, and neither change touches them. c1 and c2 only change wording.\n\nTo fix it, undo c3 and restart cart to free the stuck connections. Before adding the check again, make sure the connection is always released, even on an early return.",
+  "cause": [
+   "c3"
+  ]
+ },
+ "748f3127b7819504203be18331716cc7f39639bfe5d8f6e75e1613bcab3fcbad": {
+  "reasoning": "Change c2, at 5 s, dropped the index on order_lines that let Postgres quickly find the sales of one item. Without it, the units_sold query reads the whole table: 690 pages instead of the normal 3, throwing away 39,834 rows.\n\nThese slow queries hold inventory's database connections for longer. Inventory went from 1 connection in use at 4 s to 5 at 6 s, then stayed at 6. New requests waited 1000 ms for a free connection and failed with POOL_TIMEOUT. That broke both browse and checkout, which use inventory. The extra load on Postgres also slowed add_to_cart, but it did not fail.\n\nThe other changes do not fit. c1 only made cart logging more detailed, and cart has no errors. c3 (a banner) and c4 (receipt wording) only changed text, and came after inventory's connections had already filled up. The bank is running at its normal speed.\n\nPutting the index on order_lines.item_id back should fix it.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "5e4288fb0e4238a5908233062fc0ff6b223da9f119e9bc68aeea4366cc54aae6": {
+  "reasoning": "Change c2 caused the outage. It went live in payments at 5 s and rounds each item's price to the nearest 10 cents before adding up the order. The code then compares that sum with the exact total it expected. When the rounding changes the sum, payments stops the checkout with TOTAL_MISMATCH.\n\nThis fits the evidence. The failing checkout stopped inside payments, right after reading prices and before calling the bank. Checkout errors were 0% in the first 3 s, then rose to between 30% and 100% after c2. Some orders still pass because their prices already end in a zero, or because the rounding happens to cancel out.\n\nThe other changes do not touch totals. c1 renames stock labels, c3 adds a banner and c4 rewords receipts. c3 and c4 went live just after c2, so errors near them are c2's effect. The database, connections, gateway memory and bank all look normal.\n\nTo fix it, undo c2.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "60e9984eafa4b193e8b092d6dc3c3b2d41714abfc1a6c52d28921438a9e02e28": {
+  "reasoning": "The cause is c2. At 5 s it cut inventory's pool of database connections from 6 to 1, so only one inventory request could use the database at a time and the rest had to queue.\n\nThe evidence fits this:\n- Slow browse and checkout requests spend about 950 to 990 ms inside inventory before their first database query starts. The queries themselves take only 5 ms.\n- Inventory's connections in use sit at 1, the new limit, in nearly every sample after the change.\n- Inventory logs POOL_TIMEOUT errors, which means requests gave up waiting for a connection.\n- Add to cart does not use inventory, and it stays fast at 8 ms.\n\nOther causes do not fit. Postgres query plans are normal, and the bank and payments run at their usual speed. Gateway memory is flat.\n\nThe other changes only touch wording or a banner: c1 renames stock labels, c3 adds a banner and c4 rewords receipts. Things got slower after c3 and c4 too, but they came just after c2, while the queue was already building.\n\nTo fix it, set inventory's poolSize back to 6.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "cc82f06cd1d69500edf53cf1c0db28cd2fdca5971ddebe183419874d26462d6e": {
+  "reasoning": "The cause is c2, made at 5 s. It changed the inventory service so that, after fetching a list of items, it asks the database for each item's stock one at a time.\n\n- One slow browse request shows this: one list query, then more than 50 small stock queries in a row. Each took about 10 to 14 ms, so the request held its database connection for a long time.\n- Inventory's connections in use went from 0 or 1 to 6 soon after c2, and stayed at 6. That looks like the pool's limit.\n- Other requests then had to wait for a free connection. The failed checkout waited 1000 ms at inventory's stock check and gave up with POOL_TIMEOUT. Browse requests failed the same way.\n- The slowest requests went from 235 ms in the 4 s before c2 to 1047 ms in the 4 s after.\n\nEach database query still reads its normal number of pages, so no single query went bad. There are just far too many of them. The bank and payments look normal.\n\nThe other changes do not fit. c1 only rewords a stock label. c3 only adds a banner. c4 only makes cart write more logs, and cart has no errors. Errors did appear after c3 and c4, but the slowdown from c2 was already building.\n\nTo fix it, undo c2, or fetch the stock for all items in one query.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "4b939dfb5b17bbbdedc0709d18b588879c6dc88542851b5d746d7fb3979f9de8": {
+  "reasoning": "The cause is c2: the outside bank became about 12.5 times slower at 5.7 s.\n\nWhat happened: a checkout asks payments to charge the card, and payments asks the bank. In the failed checkout, the bank call hit its 1.5 s limit, was tried again, and hit the limit again. That used up the 3 s the gateway allows, so the checkout failed.\n\nWhy the main error is POOL_TIMEOUT: payments has a small set of database connections. As the bank slowed, the number in use rose from 0-2 to 6 and stayed there. This suggests slow charges hold their connections while they wait for the bank, so other checkouts could not get one and gave up.\n\nThe timing fits. Checkout had no errors before 5.7 s, and almost all checkouts failed soon after. Postgres itself stayed fast, and its queries read the normal number of pages.\n\nThe other changes do not fit. c1 only makes the cart write more logs, and cart stayed healthy. c3 adds a banner to the home page, and c4 changes receipt wording. Errors rose after c3 and c4 only because they came just after the bank slowed down. Browse and add to cart kept working without errors.\n\nNobody on the team made the bank change, so there is nothing of ours to undo. Shorter bank time limits, fewer retries, and not holding a database connection during the bank call would limit the damage.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "a22e9857b71b2e6328d4d77e08b657e1e4b810f11a5f71dcf92bb4114abc3be7": {
+  "reasoning": "Two changes together broke checkout: c2 and c5.\n\nWhat failed: every checkout stops with BANK_TIMEOUT. In the failed request, payments called the bank twice and gave up after exactly 250 ms each time. Browsing and adding to cart still work.\n\nc2 (5 s): the team cut the time payments waits for the bank from 1500 ms to 250 ms. The bank's slowest answers normally took about 141 ms, so this did no visible harm at first, but it left little room for delay.\n\nc5 (7.6 s): the bank, which is outside the shop, became about 2.1 times slower. Slow answers would now take about 296 ms (141 x 2.1), which is over the new 250 ms limit. Checkout errors began in the 6-9 s window and reached 100% from 9 s.\n\nWhy both were needed: with the old 1500 ms limit, the slower bank would still have answered in time. With the bank at its normal speed, the 250 ms limit would have been enough.\n\nWhy not the others: c1 only renames a label, c3 adds a banner, and c4 changes cart logging. None of them touches the bank call. The errors after c3 and c4 appear because those changes landed just before c5. The database reads its normal number of pages, and its calls are at normal speed.\n\nFix: put bankTimeoutMs back to 1500, then ask the bank about its slowdown.",
+  "cause": [
+   "c2",
+   "c5"
+  ]
+ },
+ "3b0c67f227e4f92dc7283fc8cb0088f97fa01ce70247214b09468c8063828684": {
+  "reasoning": "The cause is c2. At 5 s it cut the time payments waits for the bank from 1500 ms to 90 ms. The bank normally takes up to about 141 ms to answer, so payments now gives up too early. The failed checkout shows this: two bank calls, each stopped at exactly 90 ms with BANK_TIMEOUT.\n\nThe timing fits. Checkout had no errors from 0 to 3 s, 50% errors from 3 to 6 s, and 100% after that. Browse and add to cart, which do not use the bank, stayed healthy. Postgres queries, connections and gateway memory also look normal.\n\nThe other two changes only edit wording. c1 changed receipt text at 2.5 s, and the errors after it are explained by c2 landing inside the same 4 s window. c3 renamed stock labels at 7 s, after the failures had already begun.\n\nTo fix it, set bankTimeoutMs back to 1500.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "f9ea3de84675bfe637fffe2df9ec6673a13a86ee46b2edda74125d84eb3e2a0c": {
+  "reasoning": "Two changes did damage, each in its own way.\n\nc2 (5 s) changed how payments adds up an order. It rounds each item's price to the nearest 10 cents, although its title says \"whole cents\". The total then often differs from the expected total, so payments rejects the checkout with TOTAL_MISMATCH. The payments log shows 15 of these failures. Checkout errors were 0% before c2 and rose to about 65% after it. Orders whose prices already end in a zero, or whose rounding cancels out, still go through.\n\nc3 (7 s) removed the index on order_lines that the units_sold query used to find rows quickly. That query now scans the whole table, reading 690 pages instead of 3. This keeps the shared Postgres database busy, so other queries slow down too, even those whose plans did not change. The slowest browse requests went from 93 ms to about 710 ms, and add to cart from 8 ms to about 273 ms.\n\nc3 does not explain the wrong totals, and c2 does not explain the slow database, so both are needed to explain everything.\n\nThe other two look harmless. c1 only makes cart log more detail, and cart stayed fast until the database slowed. c4 only adds a banner; it went out at the same moment as c3, but the gateway still takes its normal 3 ms. The bank is also at normal speed.\n\nTo fix it, undo the rounding in c2 and put back the index dropped by c3.",
+  "cause": [
+   "c2",
+   "c3"
+  ]
+ },
+ "dcf7a693085b15150343ec8a96ce3d24bfee8494e8a68c3ba87e0f0bcbf5e9e2": {
+  "reasoning": "Checkout fails because payments runs out of database connections. A failed checkout waited 1000 ms in payments for a free connection, then gave up with POOL_TIMEOUT.\n\nTwo changes together caused this:\n- c2, at 5 s, cut the payments pool (its set of reusable database connections) from 6 to 1. Payments could then do only one piece of database work at a time.\n- c4, at 7 s, was a rise in outside traffic to about 2.9 times normal. Many more checkouts then queued for that single connection.\n\nWhy both were needed: a payment normally takes up to about 150 ms, mostly waiting for the bank. If the connection is held for that whole time, which the evidence suggests but does not show directly, one connection handles roughly 7 payments per second. Normal load is about 3 to 4 per second, so it would fit. The busy load is about 10 per second, so it does not. Six connections would have handled the busy load easily. The timing agrees: there were no checkout errors between c2 and the traffic rise, then checkouts slowed and began to fail from the 9-12 s window.\n\nOther causes do not fit. Postgres queries read their normal number of pages and stay fast. The bank is at its normal speed with no errors. Browse and add to cart have no errors. The other changes only touch cart logging (c1), a home page banner (c3) and receipt wording (c5), and none of these uses up payments connections.",
+  "cause": [
+   "c2",
+   "c4"
+  ]
+ },
+ "a151d47b0093d5d93713acdad563307d04ce22e3da0de6e8cdd8d44467a99201": {
+  "reasoning": "Two changes to payments each broke checkout in a different way.\n\nc2 (5 s) rounds each item's price to the nearest 10 cents before adding up the total. The result often no longer matches the expected total, so payments rejects the order with TOTAL_MISMATCH. The log shows 9 of these. In the 4 s before c2 there were no errors, and in the 4 s after it 14% of all requests failed.\n\nc3 (7 s) cut the time payments waits for the bank from 1500 ms to 90 ms. The slowest bank calls normally take about 141 ms, so payments now gives up on calls that would have worked. The log shows 4 BANK_TIMEOUT failures, and the slowest bank calls now stop at exactly 90 ms. These orders had already passed the total check, so this is separate damage from c2.\n\nThe other two changes are harmless: c1 only changes receipt wording and c4 only adds a home page banner. The database looks healthy, with normal page reads and few connections in use. Browse and add to cart have no errors.\n\nBoth c2 and c3 need to be undone. Fixing only one would leave checkout failing from the other.",
+  "cause": [
+   "c2",
+   "c3"
+  ]
+ },
+ "05e664888e18b0d124c7445be7d37f5e9ec75a1202649a2b8066b886826b1a88": {
+  "reasoning": "Change c2 caused the outage. At 5 s it set the payments poolSize from 6 to 0. The pool is the set of database connections a service may use, so payments was left with none.\n\nEach checkout then waited 1000 ms for a connection and failed with POOL_TIMEOUT. The failed request shows this wait inside payments, and the bank received no calls because payments never got that far. Checkout had 0% errors before the change and 100% errors from 6 s on.\n\nThe database itself is healthy: its queries read the normal number of pages and run at normal speed. Browse and add to cart still work, because cart and inventory have their own connections.\n\nThe other changes only touch wording or a banner: c1 renames stock labels, c3 adds a banner and c4 rewords receipts. c3 and c4 also came after c2, at 7 s and 7.4 s, and nothing links them to database connections.\n\nTo fix it, set the payments poolSize back to 6.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "c0f9df4bf478db1b6ed71ee69e0e1641ed22ebfb0561c8a577c42461c78f10a6": {
+  "reasoning": "The cause is c2, a database migration at 5 s that dropped the index on order_lines by item.\n\nAn index lets the database jump straight to the rows it needs. Without it, the units_sold query has to read the whole order_lines table. It now reads 690 pages instead of the normal 3, and throws away 39,833 rows each time.\n\nBrowsing runs this query, so every browse now makes Postgres do far more work. All services share that one database, so even simple queries wait. Adding to the cart still reads its normal 3 pages, but one took 527 ms. In the slow checkout, saving the order took 474 ms and also read its normal number of pages. The bank stayed at its normal speed, so it is not to blame.\n\nThe timing mostly fits: the big slowdown shows up in the 6-9 s window, after c2. Browse was already somewhat slow in the 3-6 s window, which includes the first second after c2.\n\nThe other changes only touch wording or a banner: c1 renames a stock label, c3 adds a banner and c4 rewords receipts. None of them changes a database query. c3 and c4 look bad in the before-and-after numbers only because they landed just after c2.\n\nTo fix it, put the order_lines_item_idx index back.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "641e28acb9b634e46baf836885141dae025f35299d5e2e0a7c148223a7dea584": {
+  "reasoning": "The cause is c2, a surge in shoppers from outside. At 5 s, traffic rose to about 6.7 times normal.\n\nInventory could not keep up. It uses a small set of database connections, and use climbed to 6 by about 8 s and stayed flat there, which suggests that is its limit. New requests then had to queue for a free connection. In the slow browse request, inventory took 944 ms, but its two database queries took only 5 ms each. Almost all the rest was waiting before the first query. Checkout also waits on inventory, so it slowed down too.\n\nThe queue kept growing, so browse went from 147 ms before the surge took hold to over 1,100 ms. From about 18 s the gateway began turning requests away with GATEWAY_BUSY. That also hit add to cart, even though the cart service itself was healthy.\n\nThe database is not the problem: its queries read the normal number of pages and stay fast. The bank and payments also run at normal speed.\n\nThe team's changes do not fit. c1 only makes cart write more logs, and cart stayed fast. c3 adds a banner, and the gateway's own work still takes 3 ms. c4 only changes receipt wording. c3 and c4 landed just after the surge, so the slowdown around them comes from c2.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "298eef9004df39feb34e223e6756e06cb2c54cfe66c3fb744a08ea07737e5c0b": {
+  "reasoning": "Change c2 caused the outage. It added a coupon check to the cart's add-item code. When a coupon is not valid, the code returns early and never gives its database connection back. Each such request leaks one connection.\n\nThe numbers fit. Cart had 0 connections in use until c2 went live at 5 s. The count then climbed to 3, 5 and 10, and stayed at 10. With none free, every add to cart waited 1000 ms and failed with POOL_TIMEOUT from about 12 s.\n\nPostgres itself is healthy: queries take 5 ms and read the normal number of pages. Browse and checkout work, because inventory and payments still have free connections.\n\nThe other changes do not fit. c1 only made cart logging more detailed, and connections stayed at 0 after it. c3 and c4 only changed wording in other services, and they came at 13.5 s and 13.9 s, after the connections had already run out.\n\nTo fix it, undo c2 and restart cart if the stuck connections remain. Before bringing the coupon check back, make the code release the connection on every path, including early returns and errors.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "79c65e299f170b389ea40a00267b78511e4d3fbeca610983798311cd9cdf4ceb": {
+  "reasoning": "The gateway ran out of memory and restarted, and requests failed while it was down.\n\nChange c2, at 5 s, made the gateway keep every rendered product page in memory. Each page is stored under the shopper plus the request id, so every request adds a new entry. Nothing is ever removed.\n\nThe memory readings fit this. The gateway sat at a steady 180 MB until c2, then climbed to 467 MB by 16 s, with one dip on the way. The log shows it running out of memory at 516 MB, just over its 512 MB limit. Browse and add-to-cart requests then failed with OUT_OF_MEMORY, and all three request types failed with RESTARTING. After the restart, memory dropped to 215 MB and began climbing again, so the crash is likely to repeat until c2 is undone.\n\nSome requests also slowed down before the crash. The failing ones spent about 403 ms in the gateway itself, while the database and the other services ran at normal speed.\n\nThe other changes do not fit. c1 only rewords a stock label. c3 adds a banner, and c4 adds more logging in cart; both came after memory had already started rising. Database queries read their normal number of pages, few connections were in use, and the bank was at normal speed.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "5e60f25b4e539e1d74e0e5fc422ec4e295c69dc6f2953cadd59f97ab5d07d108": {
+  "reasoning": "Change c2 cut inventory's pool of database connections from 6 to 1. That means inventory can only talk to the database for one request at a time, and the others must queue.\n\nThe slow requests show this queue. In the slow checkout, inventory's stock check took 908 ms, but its database query took only 5 ms and did not start until 826 ms in. The slow browse request looks the same: a wait of about 850 ms, then two 5 ms queries. Inventory never has more than 1 connection in use, which is now its limit.\n\nThe database itself is healthy: its queries are fast and read the normal number of pages. The bank and payments run at normal speed too. Adding to the cart does not use inventory, and it stayed fast.\n\nTiming fits as well. The slowest 5% of requests went from 238 ms in the 4 s before c2 to 548 ms in the 4 s after.\n\nThe other changes do not explain the wait. c1 only changes a label, c3 adds a banner, and c4 changes how much cart logs. c3 and c4 look bad in the before and after numbers only because they came just after c2.\n\nTo fix it, set inventory's poolSize back to 6.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "db38c59bb1526048c63d91f0d814a76429316ab9a41c38630874b2cb01b28e1a": {
+  "reasoning": "The cause is c2. It made the inventory service ask the database for stock once per product, instead of fetching the list in one go. One slow browse request (trace 157) shows this: one query for the list, then about 50 small stock queries one after another. Each takes only 10 to 20 ms, but together they add up to roughly 700 ms.\n\nThe same request also spent about 640 ms before its first query. That fits waiting for a free database connection: inventory's connections in use rose from 0-2 to a steady 6, because each browse now holds one for much longer. Checkout also slowed because its stock check goes through inventory and waited about 615 ms in the same way.\n\nThe timing roughly fits. Browse's slowest 5% was 93 ms at the start and kept climbing after c2 at 5 s, reaching 1355 ms. The 3-6 s window, which includes c2, was already up at 337 ms.\n\nThe other changes do not fit. c1 only makes cart log more, and cart stayed fast. c3 adds a banner, and the gateway still takes 3 ms. c4 only changes receipt wording, and payments is close to normal. The database queries read their normal number of pages, so no single query went bad, and the bank is at normal speed.",
+  "cause": [
+   "c2"
+  ]
+ },
+ "b231b522c3e2478d4462db4164e46ce93a545eff09ec22e8ad34f19b1783501d": {
+  "reasoning": "Checkout fails because payments stops waiting for the bank too soon. The failed trace shows two bank calls, each cut off at exactly 250 ms with BANK_TIMEOUT.\n\nTwo changes combined to cause this:\n- c2 (5 s) cut the time payments waits for the bank from 1500 ms to 250 ms. The bank's slowest normal answers took about 141 ms, so this alone still left enough room.\n- c4 (7.4 s) is the bank itself becoming about 2.7 times slower. That puts its slower answers at roughly 380 ms, which is over the new 250 ms limit but well under the old 1500 ms one.\n\nEither change alone should have been survivable. Together, almost every checkout fails: 0% errors at 3-6 s, 67% at 6-9 s, then 100%.\n\nThe other changes do not fit. c1 only changed receipt wording, and c3 only changed the cart's log level; the cart is healthy. Postgres queries, connections and gateway memory also look normal.\n\nThe quickest fix in the team's control is to put bankTimeoutMs back to 1500. Checkout would be slower than usual until the bank recovers, but payments should go through.",
+  "cause": [
+   "c2",
+   "c4"
+  ]
+ },
+ "6479e0c10aa7d082dc7ffe996957448c272e694e5952d1ce29bb8df9238a7d4b": {
+  "reasoning": "Two changes each broke checkout in their own way.\n\nc2 did most of the damage. At 5 s the team changed how payments adds up an order. The note says \"round to whole cents\", but the code rounds each price to the nearest 10 cents. The total then often differs from the expected one, so payments refuses the order with TOTAL_MISMATCH. The logs show 16 of these. Checkout had no errors in the 4 s before c2, and they began after it. The failed checkout we traced stopped at this check and never called the bank.\n\nc3 added a second problem. At 6.8 s the outside bank became about 14 times slower. Orders that passed the total check then waited too long. Bank calls went from about 141 ms to 1500 ms, and 67% of them failed. The slowest checkouts reached 3000 ms, and the gateway logged 3 GATEWAY_TIMEOUT failures. A wrong total cannot explain these, because that check fails quickly.\n\nThe other changes look harmless. c1 only changes the cart's log level, c4 only renames stock labels, and c5 only changes receipt wording. Browse and add to cart stayed healthy, and the database queries ran at normal speed.\n\nTo fix it, undo c2. The bank's slowness must be handled separately, because undoing c2 will send more orders to the slow bank.",
+  "cause": [
+   "c2",
+   "c3"
+  ]
+ },
+ "7ba50fa01f1497d5928b2bf90cefd0f12687e63a8bfee56b4a5d042ed34eccea": {
+  "reasoning": "Two changes did damage, each in its own way.\n\nc2 (payments, 5 s) broke checkout. It says it rounds to whole cents, but the code rounds each price to the nearest 10 cents. The total then often differs from the expected one, so payments rejects the order with TOTAL_MISMATCH. Payments logged 7 of these failures, and the failed checkout stops at the payments charge step, before the bank is called.\n\nc3 (gateway, 7 s) made the shop slow. It keeps every rendered page in memory, under a new key for each request, and never removes any. Gateway memory was steady at 180 MB, then climbed after c3 to 453 MB, close to the 512 MB limit. The gateway's own step went from 3 ms to 403 ms, which slows browse, add to cart and checkout. Memory cleanup pauses are the likely reason, though no log shows them directly.\n\nc1 only changes the cart's log level, and the cart still answers in its normal 5 ms. c4 only adds a banner, and memory was already rising before it. The database queries and the bank look normal.\n\nTo fix it, undo both c2 and c3. Undoing only c2 would stop the failed checkouts but leave the gateway filling up.",
+  "cause": [
+   "c2",
+   "c3"
+  ]
+ },
+ "f1e2c6c5b5b4612dea624eaa5f41abafa2a525e9c1502677cb42c47e35e6c99f": {
+  "reasoning": "Two changes each did damage.\n\nc2 (5 s) made the gateway keep every rendered product page in memory. The key includes the request id, so pages are never reused, and nothing removes them. Gateway memory was flat at 180 MB, then rose to 236, 334 and 446 MB, close to the 512 MB limit. The gateway then ran out of memory and restarted, so browse, add to cart and checkout all failed with OUT_OF_MEMORY or RESTARTING.\n\nc3 (7 s) cut the time payments waits for the bank from 1500 ms to 90 ms. The bank normally takes up to about 141 ms, so payments gave up too early. It tried twice, 90 ms each, and failed with BANK_TIMEOUT. Checkout was already failing this way in the 6-9 s window, while browse and add to cart had no errors, so this is separate from the memory problem.\n\nc1 and c4 only changed wording. The database queries read their normal number of pages, and few connections were in use, so the database is not the cause.\n\nTo fix it, undo both c2 and c3. Undoing only one would leave the other fault in place.",
+  "cause": [
+   "c2",
+   "c3"
+  ]
+ },
+ "cfbd49a5960c2102282d15cf98fa212544ee7148eb180a3b4b196e9402bef9d9": {
+  "reasoning": "Two changes did damage, c3 and c2.\n\nc3 (7 s) cut the time payments waits for the bank from 1500 ms to 90 ms. The bank's slowest normal replies take about 141 ms, so 90 ms is too short. The failed checkout shows two bank calls, each cut off at exactly 90 ms. This is why checkouts fail with BANK_TIMEOUT.\n\nc2 (5 s) dropped the index on order_lines that the units_sold query relied on. That query now scans the whole table, reading 690 pages instead of 3. Postgres slowed down for everyone, and inventory's database connections stayed stuck at 6 in use. Browse became slow, then browse and some checkouts failed with POOL_TIMEOUT, meaning no database connection came free in time.\n\nThe slow database does not explain the bank timeouts, and the short bank timeout does not explain the slow browsing. So both changes are needed to explain the outage.\n\nc1 only changed a label and c4 only added a banner. The gateway stayed fast with no errors. Errors rose after c4 only because it went out at the same moment as c3.\n\nTo fix it, set the bank timeout back to 1500 ms and recreate the order_lines index.",
+  "cause": [
+   "c2",
+   "c3"
+  ]
+ }
+}

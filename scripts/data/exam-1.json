@@ -1,0 +1,217 @@
+{
+ "generatedAt": "2026-12-22T06:29:41.378Z",
+ "note": "12 outages that practice never used, one run each. Naming only half of a two-part cause counts as wrong. To reach a proof, Faultline ran 20 experiments on average with its agents and 23 without them.",
+ "methods": [
+  {
+   "id": "newest",
+   "name": "Blame the newest change",
+   "what": "The simplest rule: whatever the team changed last."
+  },
+  {
+   "id": "solo",
+   "name": "One AI reads everything",
+   "what": "Claude Opus 5.6 sees all the evidence and names the cause. No experiments."
+  },
+  {
+   "id": "guess",
+   "name": "Our agents, no experiments",
+   "what": "The Lead's first theory, taken as the answer."
+  },
+  {
+   "id": "rules",
+   "name": "Experiments, no AI",
+   "what": "Our lab testing the newest changes first, then every combination."
+  },
+  {
+   "id": "faultline",
+   "name": "Faultline",
+   "what": "Agents suggest, experiments test, code decides."
+  }
+ ],
+ "rows": [
+  {
+   "drillId": "own-connection_leak-banner_deploy-label_deploy-log_setting-receipt_deploy",
+   "title": "Connection leak, with 4 misleading changes",
+   "truth": [
+    "Check coupon codes when adding to cart"
+   ],
+   "combined": false,
+   "results": {
+    "newest": "wrong",
+    "solo": "right",
+    "guess": "right",
+    "rules": "right",
+    "faultline": "right"
+   }
+  },
+  {
+   "drillId": "own-memory_leak-label_deploy-log_setting-receipt_deploy",
+   "title": "Memory leak, with 3 misleading changes",
+   "truth": [
+    "Keep rendered product pages in memory"
+   ],
+   "combined": false,
+   "results": {
+    "newest": "wrong",
+    "solo": "right",
+    "guess": "right",
+    "rules": "right",
+    "faultline": "right"
+   }
+  },
+  {
+   "drillId": "own-missing_index-banner_deploy-log_setting-receipt_deploy-note",
+   "title": "Missing index, with 3 misleading changes",
+   "truth": [
+    "Database migration 0042_tidy_indexes"
+   ],
+   "combined": false,
+   "results": {
+    "newest": "wrong",
+    "solo": "right",
+    "guess": "right",
+    "rules": "unsure",
+    "faultline": "unsure"
+   }
+  },
+  {
+   "drillId": "own-bad_deploy-banner_deploy-label_deploy-receipt_deploy",
+   "title": "Rounding bug, with 3 misleading changes",
+   "truth": [
+    "Round order totals to whole cents"
+   ],
+   "combined": false,
+   "results": {
+    "newest": "wrong",
+    "solo": "right",
+    "guess": "right",
+    "rules": "right",
+    "faultline": "right"
+   }
+  },
+  {
+   "drillId": "own-small_pool-banner_deploy-label_deploy-receipt_deploy",
+   "title": "Too few connections, with 3 misleading changes",
+   "truth": [
+    "Set inventory poolSize from 6 to 1"
+   ],
+   "combined": false,
+   "results": {
+    "newest": "wrong",
+    "solo": "right",
+    "guess": "right",
+    "rules": "right",
+    "faultline": "right"
+   }
+  },
+  {
+   "drillId": "own-chatty_deploy-banner_deploy-label_deploy-log_setting",
+   "title": "Too many queries, with 3 misleading changes",
+   "truth": [
+    "Show exact stock on every product card"
+   ],
+   "combined": false,
+   "results": {
+    "newest": "wrong",
+    "solo": "right",
+    "guess": "right",
+    "rules": "unsure",
+    "faultline": "unsure"
+   }
+  },
+  {
+   "drillId": "own-slow_bank-banner_deploy-log_setting-receipt_deploy",
+   "title": "Slow bank, with 3 misleading changes",
+   "truth": [
+    "The bank now answers about 14 times slower"
+   ],
+   "combined": false,
+   "results": {
+    "newest": "wrong",
+    "solo": "right",
+    "guess": "right",
+    "rules": "unsure",
+    "faultline": "unsure"
+   }
+  },
+  {
+   "drillId": "own-short_timeout-label_deploy-receipt_deploy-note",
+   "title": "Impatient timeout, with 2 misleading changes",
+   "truth": [
+    "Set payments bankTimeoutMs from 1500 to 90"
+   ],
+   "combined": false,
+   "results": {
+    "newest": "wrong",
+    "solo": "right",
+    "guess": "right",
+    "rules": "right",
+    "faultline": "right"
+   }
+  },
+  {
+   "drillId": "own-short_timeout-slow_bank-banner_deploy-label_deploy-log_setting",
+   "title": "Impatient timeout + Slow bank, with 3 misleading changes",
+   "truth": [
+    "Set payments bankTimeoutMs from 1500 to 250",
+    "The bank now answers about 3 times slower"
+   ],
+   "combined": true,
+   "results": {
+    "newest": "wrong",
+    "solo": "right",
+    "guess": "right",
+    "rules": "unsure",
+    "faultline": "unsure"
+   }
+  },
+  {
+   "drillId": "own-smaller_payment_pool-traffic_spike-banner_deploy-log_setting-receipt_deploy",
+   "title": "Payments starved + Traffic spike, with 3 misleading changes",
+   "truth": [
+    "Set payments poolSize from 6 to 1",
+    "Traffic rose to about 3 times normal"
+   ],
+   "combined": true,
+   "results": {
+    "newest": "wrong",
+    "solo": "right",
+    "guess": "right",
+    "rules": "right",
+    "faultline": "right"
+   }
+  },
+  {
+   "drillId": "own-bad_deploy-missing_index-banner_deploy-log_setting",
+   "title": "Rounding bug + Missing index, with 2 misleading changes",
+   "truth": [
+    "Round order totals to whole cents",
+    "Database migration 0042_tidy_indexes"
+   ],
+   "combined": true,
+   "results": {
+    "newest": "wrong",
+    "solo": "right",
+    "guess": "wrong",
+    "rules": "right",
+    "faultline": "right"
+   }
+  },
+  {
+   "drillId": "own-bad_deploy-short_timeout-banner_deploy-receipt_deploy",
+   "title": "Rounding bug + Impatient timeout, with 2 misleading changes",
+   "truth": [
+    "Round order totals to whole cents",
+    "Set payments bankTimeoutMs from 1500 to 90"
+   ],
+   "combined": true,
+   "results": {
+    "newest": "wrong",
+    "solo": "right",
+    "guess": "wrong",
+    "rules": "right",
+    "faultline": "right"
+   }
+  }
+ ]
+}
