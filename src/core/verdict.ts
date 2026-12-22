@@ -15,16 +15,16 @@ export const counterHolds = (r: RunResult): boolean => r.failed === counterExpec
 
 /**
  * The only place a cause is ever named. No AI is involved: the same runs always give the same
- * verdict, and a missing or broken run can only end in "not proven". A proof is only as good as
+ * verdict, and a missing or mixed result can only end in "not proven". A proof is only as good as
  * the copies behind it: a second failure too slow to show in any copy would go unnoticed.
  */
 export function decideCause(e: Evidence): Verdict {
   if (!e.rebuildMatches) return notProven("The copies did not fail the way the live shop did, so nothing tested on them counts.");
   if (e.fixed.length === 0) return notProven("It was not tested.");
   if (!allHealthy(e.fixed)) {
-    return allFail(e.isolation)
-      ? notProven("It breaks the shop by itself, but removing it was not enough. Something else is failing too.")
-      : ruledOut("The shop kept failing without it.");
+    if (allFail(e.isolation)) return notProven("It breaks the shop by itself, but removing it was not enough. Something else is failing too.");
+    if (allFail(e.fixed) && allHealthy(e.isolation)) return ruledOut("The shop kept failing without it.");
+    return notProven("Its copies did not agree with each other, or some are missing.");
   }
   if (e.isolation.length === 0) return notProven("It was not tested on its own.");
   if (!allFail(e.isolation)) return notProven("Removing it helps, but on its own it does no harm. It needs something else to cause this.");
