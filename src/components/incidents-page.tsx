@@ -57,7 +57,7 @@ export function IncidentsPage() {
                       <span className="block truncate font-medium">{v.facts.title}</span>
                       <span className="block truncate text-xs text-ink-2">{symptom(v.facts.fingerprint)}</span>
                     </span>
-                    <span className={cx("min-w-0 truncate max-md:order-4 max-md:col-start-2 max-md:text-xs", cause ? "text-ink" : "text-ink-3")}>
+                    <span className={cx("line-clamp-2 min-w-0 max-md:order-4 max-md:col-start-2 max-md:text-xs", cause ? "text-ink" : "text-ink-3")}>
                       {cause ?? (stopped ? "Engine stopped" : phaseNow(v))}
                     </span>
                     <span className="num text-xs text-ink-2 max-md:hidden">{took === null ? <span className="font-sans tracking-normal text-ink-3">Not proven</span> : duration(took)}</span>

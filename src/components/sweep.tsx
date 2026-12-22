@@ -54,7 +54,7 @@ function Matrix({ when, cells, onPick }: { when: When; cells: Map<string, SweepR
     <table className="w-full max-w-[520px] table-fixed border-separate border-spacing-[3px]" onPointerLeave={() => onPick(null)}>
       <caption className="sr-only">{WHEN[when]}. Each square is one outage, made of the fault in its row and the fault in its column.</caption>
       <colgroup>
-        <col className="w-[112px]" />
+        <col className="w-[120px]" />
         {FAULTS.map((f) => (
           <col key={f} />
         ))}
@@ -128,7 +128,7 @@ export function SweepSection({ data, measured }: { data: SweepData; measured: st
         Every outage you can build
       </h2>
       <p className="mt-0.5 max-w-[78ch] text-ink-2">
-        {FAULTS.length} faults, alone and in every pair. Each square is one outage, made of the fault in its row and the fault in its column. The last square of a row is that fault alone.
+        {FAULTS.length} faults, alone and in every pair. Each square is one outage, made of the fault in its row and the fault in its column. The last square of a row is that fault alone. The first run missed {data.before.half + data.before.none}. We fixed the flaw it exposed and ran all {data.rows.length} again.
       </p>
       <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-ink-2">
         {(["right", "half", "none"] as const).map((r) => (

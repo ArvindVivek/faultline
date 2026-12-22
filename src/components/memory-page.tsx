@@ -3,6 +3,7 @@
 import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { COMMITS } from "@/core/shop/config";
 import { useFaultline } from "@/lib/faultline-context";
 import { day, ERROR_LABEL, NODE_LABEL, plural, symptom } from "@/lib/format";
 import { Explained } from "./explained";
@@ -53,7 +54,7 @@ export function MemoryPage() {
                 {m.cause.map((c, i) => (
                   <span key={i} className="block">
                     <span className="font-medium break-words">
-                      <Explained text={c.detail} />
+                      <Explained text={COMMITS[c.detail]?.title ?? c.detail} />
                     </span> <span className="text-ink-2">in {NODE_LABEL[c.service]}</span>
                   </span>
                 ))}

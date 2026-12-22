@@ -217,7 +217,7 @@ function TopBar({ path }: { path: string }) {
       <Link href="/" aria-label="Faultline home page" className="flex size-10 items-center justify-center -ml-3 md:hidden">
         <Mark />
       </Link>
-      <nav aria-label="Where you are" className="flex min-w-0 flex-1 items-center gap-1.5 font-medium">
+      <nav aria-label="Where you are" className="flex min-w-0 flex-1 items-baseline gap-1.5 font-medium">
         {id ? (
           <>
             <Link href="/app/incidents" className="tap inline-flex items-center text-ink-2 hover:text-ink">
