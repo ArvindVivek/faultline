@@ -289,6 +289,12 @@ dialog::backdrop {
   transform-origin: left;
   animation: fill var(--long, 3s) linear both;
 }
+/* Stepping by hand shows a result at once. */
+.held .line-in,
+.held .grow-x,
+.held .grow-y {
+  animation: none;
+}
 .held .fill,
 .held .drain {
   animation-play-state: paused;
