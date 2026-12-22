@@ -3,8 +3,8 @@
 import { Brain, Check, Copy, Database, FileSearch, Gavel, GitCompareArrows, HandHelping, Lightbulb, LineChart, Network, Search, ShieldCheck, ShieldX, Swords, UserRound, Wrench, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { AgentId, IncidentView, RunResult, TheoryView } from "@/core/types";
-import { actionText, AGENT_INFO, pct, ROUTE_LABEL, SOURCE_INFO, speed, suspectTitle, withNames } from "@/lib/format";
+import type { AgentId, IncidentView, NodeId, Repair as RepairOption, RunResult, TheoryView } from "@/core/types";
+import { actionText, AGENT_INFO, brokenNode, ERROR_LABEL, NODE_LABEL, nodeState, pct, plural, ROUTE_LABEL, SOURCE_INFO, speed, suspectTitle, withNames } from "@/lib/format";
 import { armsOf, countersOf, runsOf, type Scene, type TEST_ARMS } from "@/lib/story";
 import { useFaultline } from "@/lib/faultline-context";
 import { Explained } from "../explained";
@@ -12,6 +12,7 @@ import { traceMax } from "../incident/experiment-grid";
 import { actionDiff, DecisionButtons } from "../incident/repair";
 import { counterName } from "../incident/run-dialog";
 import { cx, Diff } from "../ui";
+import { ShopMap } from "./shop-map";
 import { Copies, Crowd, Orb, Result, Stamp, Suspect, wait, Words } from "./parts";
 
 export interface SceneProps {
@@ -112,6 +113,27 @@ const LOOKUP: Record<string, { icon: LucideIcon; text: string }> = {
   around_change: { icon: GitCompareArrows, text: "Compared before and after" },
 };
 
+/** Where each investigator looks, for the small map. */
+function lookingAt(view: IncidentView, who: AgentId): NodeId[] {
+  if (who === "data") return ["postgres", "cart", "inventory", "payments"];
+  if (who === "changes") return [...new Set(view.facts.changes.map((c) => c.service))];
+  const broken = brokenNode(view);
+  return broken === "postgres" ? ["gateway", "inventory", "postgres"] : broken === "bank" ? ["gateway", "payments", "bank"] : ["gateway", broken];
+}
+
+/** What came out of it, in a few plain words made from the measurements. The agent's own answer is below it. */
+function finding(view: IncidentView, who: AgentId): string {
+  const { fingerprint: f, nodes, changes } = view.facts;
+  if (who === "changes") return `${plural(changes.length, "change")}, right before it broke`;
+  const db = nodes.find((n) => n.node === "postgres");
+  if (who === "data") {
+    if (f.error === "POOL_TIMEOUT") return "Requests wait for a database connection";
+    return db && nodeState(db) !== "ok" ? "The database answers too slowly" : "The database itself looks fine";
+  }
+  const where = NODE_LABEL[brokenNode(view)];
+  return f.error ? `${where}: ${ERROR_LABEL[f.error].toLowerCase()}` : `Requests get stuck at ${where}`;
+}
+
 function Agent({ view, scene, beat }: SceneProps) {
   const who = scene.agent!;
   const answer = view.agents[who]?.answer;
@@ -121,27 +143,32 @@ function Agent({ view, scene, beat }: SceneProps) {
     <Stage
       top={
         <span className="mb-5 flex flex-col items-center gap-2">
-          <Orb icon={AGENT_ICON[who]} busy={!done} />
+          <Orb icon={AGENT_ICON[who]} busy={!done} size={84} />
           <span className="text-ink-2">{AGENT_INFO[who].name}</span>
         </span>
       }
-      title={AGENT_TITLE[who]}
+      title={done ? finding(view, who) : AGENT_TITLE[who]}
     >
+      <div className="mb-7">
+        <ShopMap look={lookingAt(view, who)} broken={done && who === "traces" ? brokenNode(view) : null} busy={!done} />
+      </div>
       <ul className="mx-auto flex min-h-9 max-w-[760px] flex-wrap justify-center gap-2">
         {tools.slice(0, beat).map((t, i) => {
           const l = LOOKUP[t.tool] ?? { icon: Search, text: t.tool.replaceAll("_", " ") };
+          // Two looks of the same kind differ in where they looked.
+          const where = (NODE_LABEL as Record<string, string>)[String(t.args.target)];
           return (
             <li key={i} className="arrive flex h-9 items-center gap-2 rounded-full border border-line-strong bg-panel px-3.5 text-sm">
-              <l.icon size={14} aria-hidden className="text-accent" /> {l.text}
+              <l.icon size={14} aria-hidden className="text-accent" /> {l.text}{where && `: ${where}`}
             </li>
           );
         })}
       </ul>
-      <div className="mx-auto mt-6 min-h-[132px] max-w-[660px]">
+      <div className="mx-auto mt-5 min-h-[132px] max-w-[660px]">
         {done && (
           <figure className="arrive rounded-2xl border border-line-strong bg-panel px-6 py-5 text-left">
-            <blockquote className="text-lg leading-7">
-              <Words text={withNames(answer.summary, view.facts.changes)} after={0.3} />
+            <blockquote className="text-base leading-6 text-ink-2">
+              <Words text={withNames(answer.summary, view.facts.changes)} after={0.4} each={0.09} />
             </blockquote>
             <figcaption className="mt-3 text-xs text-ink-3">{SOURCE_INFO[answer.source].label}</figcaption>
           </figure>
@@ -177,7 +204,7 @@ function Theories({ view, scene, beat }: SceneProps) {
               <Suspect key={c.id} change={c} />
             ))}
             <p className="px-1.5 pb-1 text-ink-2">
-              <Words text={withNames(t.claim, view.facts.changes)} after={0.4} each={0.035} />
+              <Words text={withNames(t.claim, view.facts.changes)} after={0.5} each={0.07} />
             </p>
           </li>
         ))}
@@ -220,11 +247,12 @@ function Single({ run, view, tall = true }: { run: RunResult | null; view: Incid
   );
 }
 
-const ARM_LINE: Record<(typeof TEST_ARMS)[number], { one: string; two: string; want: "ok" | "fail" }> = {
-  fixed: { one: "Leave it out", two: "Leave them out", want: "ok" },
-  isolation: { one: "Only this one", two: "Only these two", want: "fail" },
-  putback: { one: "Put it back", two: "Put them back", want: "fail" },
-  unrelated: { one: "Change something else", two: "Change something else", want: "fail" },
+/** What was done to the copies, and what it says about the suspect when they stay healthy or fail. */
+const ARM_LINE: Record<(typeof TEST_ARMS)[number], { one: string; two: string; healthy: string; fails: string }> = {
+  fixed: { one: "Leave it out", two: "Leave them out", healthy: "Recovered: looks guilty", fails: "Still broken without it" },
+  isolation: { one: "Only this one", two: "Only these two", healthy: "Harmless by itself", fails: "Enough to break the shop" },
+  putback: { one: "Put it back", two: "Put them back", healthy: "Did not break again", fails: "Broke again: looks guilty" },
+  unrelated: { one: "Change something else", two: "Change something else", healthy: "A restart alone helps", fails: "A restart is no cure" },
 };
 
 function Test({ view, scene, beat }: SceneProps) {
@@ -235,11 +263,11 @@ function Test({ view, scene, beat }: SceneProps) {
   const standing = countersOf(view, t).length > 0 || t.verdict?.status === "proven";
   const out = t.verdict?.status === "ruled_out";
   return (
-    <Stage title={!done ? both(suspects.length, "Is it this one?", "Is it these two together?") : standing ? "This fits. Now try to break it." : out ? "Not this one" : "Not the whole answer"} line={done && !standing && t.verdict ? <Explained text={t.verdict.reason} /> : undefined}>
+    <Stage title={!done ? both(suspects.length, "Is it this one?", "Is it these two together?") : standing ? "This fits. Now try to break it." : out ? "Not this one" : "Not the whole answer"} line={!done ? both(suspects.length, "If the shop is fine without it, it looks guilty.", "If the shop is fine without them, they look guilty.") : standing ? "Every test points the same way." : t.verdict ? <Explained text={t.verdict.reason} /> : undefined}>
       <div className="mx-auto max-w-[820px]">
-        <div className="relative mx-auto grid max-w-[620px] gap-2.5">
+        <div className={cx("relative mx-auto grid gap-2.5", suspects.length > 1 ? "lg:grid-cols-2" : "max-w-[620px]")}>
           {suspects.map((c) => (
-            <Suspect key={c.id} change={c} big state={done && !standing ? "cleared" : "open"} className="transition-opacity duration-700" />
+            <Suspect key={c.id} change={c} state={done && !standing ? "cleared" : "open"} className="transition-opacity duration-700 sm:px-5 sm:py-4" />
           ))}
           {done && !standing && (
             <span className="absolute top-full right-4 -translate-y-1/2 rounded-lg bg-canvas sm:top-1/2">
@@ -247,14 +275,24 @@ function Test({ view, scene, beat }: SceneProps) {
             </span>
           )}
         </div>
-        <ol className="mt-6 space-y-2.5">
+        <ol className="mt-6 space-y-2 sm:space-y-2.5">
           {arms.slice(0, beat).map((arm) => {
             const runs = results(runsOf(view, t, arm));
             const l = ARM_LINE[arm];
+            const failed = runs.some((r) => r?.failed);
             return (
-              <li key={arm} className="arrive grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 rounded-xl border bg-panel px-4 py-3 text-left sm:grid-cols-[176px_1fr_112px]">
-                <span className="text-base font-medium">{both(suspects.length, l.one, l.two)}</span>
-                <span className="col-span-2 sm:order-none sm:col-span-1 max-sm:order-last">
+              <li key={arm} className="arrive grid grid-cols-[1fr_64px_78px] items-center gap-x-3 rounded-xl border bg-panel px-3.5 py-2.5 text-left sm:grid-cols-[216px_1fr_112px] sm:gap-x-4 sm:px-4 sm:py-3">
+                <span>
+                  <span className="block text-base leading-5 font-medium">{both(suspects.length, l.one, l.two)}</span>
+                  <span className="late mt-0.5 block text-ink-2" style={wait(2.2)}>
+                    {failed ? l.fails : l.healthy}
+                  </span>
+                </span>
+                {/* A phone has room for one of the three copies. They nearly always agree, and the result counts all of them. */}
+                <span className="sm:hidden">
+                  <Single run={runs[0] ?? null} view={view} tall={false} />
+                </span>
+                <span className="max-sm:hidden">
                   <Copies runs={runs} kind={view.facts.fingerprint.kind} max={traceMax(view)} />
                 </span>
                 <span className="justify-self-end sm:justify-self-start">
@@ -335,6 +373,13 @@ function Proof({ view, scene, beat }: SceneProps) {
 
 // ---------------------------------------------------------------- 6. repair
 
+/** A repair in a few words. The full title says exactly what changes. */
+function repairName(r: RepairOption): string {
+  if (r.actions.some((a) => a.t === "undo_migration")) return "Undo the database change";
+  if (r.actions.some((a) => a.t === "rollback")) return r.actions.length > 1 ? "Undo the changes" : "Undo the change";
+  return r.actions.some((a) => a.t === "restore_setting") ? "Put the setting back" : "Give the shop more room";
+}
+
 function Repair({ view, beat }: SceneProps) {
   const r = view.repair;
   const copies = r ? view.runs.filter((x) => x.spec.arm === "repair" && x.spec.id.startsWith(`repair:${r.id}:`)) : [];
@@ -348,8 +393,8 @@ function Repair({ view, beat }: SceneProps) {
           <span className="text-ink-2">The Fixer</span>
         </span>
       }
-      title={beat === 0 || !r ? "Choosing a repair" : done ? "The repair works on a copy" : <Explained text={r.title} />}
-      line={beat >= 2 && !done ? "Trying it on three failing copies." : done && r ? <Explained text={r.title} /> : undefined}
+      title={beat === 0 || !r ? "Choosing a repair" : done ? "The repair works on a copy" : repairName(r)}
+      line={r && beat >= 1 ? <Explained text={r.title} /> : undefined}
     >
       {r && beat >= 1 && (
         <div className="mx-auto grid max-w-[900px] items-start gap-4 text-left lg:grid-cols-2">
