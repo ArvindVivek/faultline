@@ -59,6 +59,8 @@ export interface EngineDeps {
 const LOOK_MS = 8000;
 /** A rollback can need a moment for queues to clear, so the last check may be repeated. */
 const FINAL_CHECKS = 3;
+/** Long enough to take in the finished grid, short enough that nobody thinks the engine stopped. */
+const READING_MS = 3000;
 
 /**
  * Runs one incident from alarm to recovery. Each step first looks in the journal, so starting
@@ -100,6 +102,8 @@ export class Engine {
       if (!this.proven) await this.searchCombinations();
     }
     if (!this.proven) return this.giveUp("No cause could be proven. Everything that was ruled out is listed here.");
+    // Time to read the finished experiments before the page moves on to the repair.
+    if (!journal.has("repair")) await this.d.pace(READING_MS);
     await this.repair(this.proven.cause);
   }
 
