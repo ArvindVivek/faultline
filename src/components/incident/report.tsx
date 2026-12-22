@@ -4,12 +4,12 @@ import { Check, ChevronRight, FlaskConical, Play, Timer, UserCheck, UserX, type 
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { IncidentView } from "@/core/types";
-import { clock, day, duration, NODE_LABEL, pct, plural, provenTheory, ROUTE_LABEL, speed, symptom, timeToCause } from "@/lib/format";
+import { clock, day, duration, NODE_LABEL, pct, plural, provenTheory, ROUTE_LABEL, speed, symptom, timeToCause, withNames } from "@/lib/format";
 import { STORY_STEPS, toScenes } from "@/lib/story";
 import { storyStore } from "@/lib/story-store";
 import { Explained } from "../explained";
 import { SampleTag } from "../sample-tag";
-import { RunTrace } from "../charts";
+import { brokeAt, RunTrace } from "../charts";
 import { ChangeIcon, Crowd, Stamp } from "../story/parts";
 import { sceneTitle } from "../story/scenes";
 import { Button, cx, Diff } from "../ui";
@@ -31,6 +31,7 @@ export function Report({ view }: { view: IncidentView }) {
   const healed = view.runs.find((r) => r.spec.arm === "repair" && r.spec.id.startsWith(`repair:${view.repair?.id}:`))?.result;
   const failing = view.runs.find((r) => r.spec.arm === "untouched")?.result;
   const chart = healed ?? failing;
+  const broke = chart ? brokeAt(chart, facts.fingerprint.kind, traceMax(view)) : null;
   const took = timeToCause(view);
   const replay = (scene = 0) => {
     storyStore.start(view.id, false);
@@ -67,10 +68,16 @@ export function Report({ view }: { view: IncidentView }) {
           <div className="reveal h-32 sm:h-44">
             <RunTrace run={chart} kind={facts.fingerprint.kind} max={traceMax(view)} className="size-full" />
           </div>
-          <figcaption className="mt-3 flex text-ink-2">
-            <span className={healed ? "w-[40%]" : ""}>{healed ? "Failing" : "A copy of the shop, still failing"}</span>
-            {healed && <span className="text-ok">Repaired</span>}
-            {healed && <span className="ml-auto text-ink-3">Measured on a copy</span>}
+          <figcaption className="mt-3">
+            <span className="relative block h-6">
+              {broke !== null && (
+                <span className={cx("absolute text-fail", broke > 18 && "-translate-x-full")} style={{ left: `${broke}%` }}>
+                  Broke
+                </span>
+              )}
+              {healed && <span className="absolute left-[40%] text-ok">{fixed ? "Repaired" : "Repair tested"}</span>}
+            </span>
+            <span className="text-ink-3">{healed ? "Measured on a copy of the shop" : "A copy of the shop, still failing"}</span>
           </figcaption>
         </figure>
       )}
@@ -84,6 +91,7 @@ export function Report({ view }: { view: IncidentView }) {
 
       <Block label="Cause" title={cause.length === 0 ? "No cause was proven" : cause.length === 1 ? "The cause" : "Two causes, together"}>
         {cause.length === 0 && <p className="max-w-[60ch] text-lg text-ink-2"><Explained text={view.summary ?? ""} /></p>}
+        {proven && <p className="mb-5 max-w-[60ch] text-lg text-ink-2">{withNames(proven.claim, facts.changes)}</p>}
         <div className={cx("grid gap-3", cause.length > 1 && "lg:grid-cols-2")}>
           {cause.map((c) => (
             <div key={c.id} className="min-w-0 rounded-2xl border border-ember/40 bg-panel p-5">
