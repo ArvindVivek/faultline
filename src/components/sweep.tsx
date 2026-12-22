@@ -1,10 +1,11 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { FAULT_INFO } from "@/core/scenarios";
 import type { FaultId } from "@/core/types";
 import { plural } from "@/lib/format";
+import { Block } from "./page-top";
 import { cx } from "./ui";
 
 type Result = "right" | "half" | "none";
@@ -40,7 +41,7 @@ function Mark({ result, className }: { result: Result; className?: string }) {
       aria-hidden
       className={cx(
         "flex aspect-square items-center justify-center rounded-xs border",
-        result === "right" ? "border-ink bg-ink text-canvas" : result === "half" ? "border-ink-2 bg-[linear-gradient(135deg,var(--ink-2)_50%,transparent_50%)]" : "border-ink-3",
+        result === "right" ? "border-transparent bg-ink/15 text-ink" : result === "half" ? "border-ink-2 bg-[linear-gradient(135deg,var(--ink-2)_50%,transparent_50%)]" : "border-ink-3",
         className,
       )}
     >
@@ -51,7 +52,7 @@ function Mark({ result, className }: { result: Result; className?: string }) {
 
 function Matrix({ when, cells, onPick }: { when: When; cells: Map<string, SweepRow>; onPick: (r: SweepRow | null) => void }) {
   return (
-    <table className="w-full max-w-[520px] table-fixed border-separate border-spacing-[3px]" onPointerLeave={() => onPick(null)}>
+    <table className="w-full max-w-[440px] table-fixed border-separate border-spacing-[2px]" onPointerLeave={() => onPick(null)}>
       <caption className="sr-only">{WHEN[when]}. Each square is one outage, made of the fault in its row and the fault in its column.</caption>
       <colgroup>
         <col className="w-[120px]" />
@@ -98,14 +99,13 @@ function Matrix({ when, cells, onPick }: { when: When; cells: Map<string, SweepR
 function Score({ when, data }: { when: When; data: SweepData }) {
   const n = data[when];
   return (
-    <div>
-      <h3 className="text-sm font-medium text-ink-2">{WHEN[when]}</h3>
-      <p className="mt-0.5">
-        <span className="font-display text-5xl font-semibold tracking-[-0.03em]">{n.right}</span>
-        <span className="text-base text-ink-2"> of {data.rows.length} fully proven</span>
-      </p>
+    <div className="flex flex-wrap items-baseline gap-x-3">
+      <h3 className="text-sm font-medium">{WHEN[when]}</h3>
       <p className="text-xs text-ink-2">
-        {n.half} incomplete or wrong, {n.none} not proven
+        <span className="num text-ink">
+          {n.right} of {data.rows.length}
+        </span>{" "}
+        fully proven, <span className="num">{n.half}</span> incomplete or wrong, <span className="num">{n.none}</span> not proven
       </p>
     </div>
   );
@@ -123,53 +123,55 @@ export function SweepSection({ data, measured }: { data: SweepData; measured: st
     else console.error("sweep: no square for", row.title);
   }
   return (
-    <section aria-labelledby="sweep" className="mt-4">
-      <h2 id="sweep" className="font-display text-[28px] leading-tight tracking-tight">
-        Every outage you can build
-      </h2>
-      <p className="mt-1.5 max-w-[60ch] text-base text-ink-2">
-        {FAULTS.length} faults, alone and in every pair. The first run missed {data.before.half + data.before.none}, so we fixed the flaw and ran all {data.rows.length} again.
-      </p>
-      <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1.5 text-ink-2">
-        {(["right", "half", "none"] as const).map((r) => (
-          <li key={r} className="flex items-center gap-2">
-            <Mark result={r} className="w-3.5" /> {WORD[r]}
-          </li>
-        ))}
-      </ul>
-
-      <div className="mt-5 grid grid-cols-2 gap-x-8 gap-y-4 xl:gap-x-14">
-        {(["before", "after"] as const).map((w) => (
-          <Score key={w} when={w} data={data} />
-        ))}
-        <div role="group" aria-label="Which results to show" className="col-span-2 grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-line-strong/50 lg:hidden">
+    <Block
+      id="sweep"
+      title="Every outage you can build"
+      line={`${FAULTS.length} faults, alone and in every pair. The first run missed ${data.before.half + data.before.none}, so we fixed the flaw and ran all ${data.rows.length} again.`}
+      meta={measured}
+    >
+      <div className="border-t px-4 pt-3 pb-4 sm:px-6">
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink-2">
+          {(["right", "half", "none"] as const).map((r) => (
+            <li key={r} className="flex items-center gap-2">
+              <Mark result={r} className="w-3.5" /> {WORD[r]}
+            </li>
+          ))}
+        </ul>
+        <div role="group" aria-label="Which results to show" className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-md border bg-line-strong/50 lg:hidden">
           {(["before", "after"] as const).map((w) => (
             <button key={w} type="button" aria-pressed={shown === w} onClick={() => setShown(w)} className={cx("tap h-9 text-xs font-medium focus-visible:-outline-offset-2", shown === w ? "bg-press text-ink" : "bg-panel text-ink-2 hover:bg-hover")}>
               {WHEN[w]}
             </button>
           ))}
         </div>
-        {(["before", "after"] as const).map((w) => (
-          <div key={w} className={cx("min-w-0 max-lg:col-span-2", shown !== w && "max-lg:hidden")}>
-            <Matrix when={w} cells={cells} onPick={setPicked} />
-          </div>
-        ))}
+        <div className="mt-4 grid gap-x-10 lg:grid-cols-2">
+          {(["before", "after"] as const).map((w) => (
+            <div key={w} className={cx("min-w-0", shown !== w && "max-lg:hidden")}>
+              <Score when={w} data={data} />
+              <div className="mt-3">
+                <Matrix when={w} cells={cells} onPick={setPicked} />
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 min-h-10 text-xs text-ink-2 sm:min-h-5">
+          {picked ? (
+            <>
+              <span className="font-medium text-ink">{picked.title}.</span> Before: {WORD[picked.before].toLowerCase()}. After: {WORD[picked.after].toLowerCase()}.
+            </>
+          ) : (
+            "Touch a square to see which outage it is. The last one in a row is that fault alone."
+          )}
+        </p>
       </div>
-
-      <p className="mt-3 min-h-10 text-xs text-ink-2 sm:min-h-5">
-        {picked ? (
-          <>
-            <span className="font-medium text-ink">{picked.title}.</span> Before: {WORD[picked.before].toLowerCase()}. After: {WORD[picked.after].toLowerCase()}.
-          </>
-        ) : (
-          "Touch a square to see which outage it is. The last one in a row is that fault alone."
-        )}
-      </p>
-      <details className="mt-1 text-xs">
-        <summary className="tap inline-flex list-none items-center text-ink-2 underline decoration-ink-3 underline-offset-[3px] hover:text-ink">Show all {plural(data.rows.length, "outage")} as a list</summary>
-        <ul className="mt-2 divide-y border-y">
+      <details className="group/all border-t">
+        <summary className="tap flex h-9 list-none items-center gap-2 px-4 text-xs font-medium text-ink-2 hover:bg-raised hover:text-ink focus-visible:-outline-offset-2 sm:px-6">
+          <ChevronRight size={13} aria-hidden className="transition-transform duration-(--fast) group-open/all:rotate-90" />
+          Show all {plural(data.rows.length, "outage")} as a list
+        </summary>
+        <ul className="border-t">
           {data.rows.map((r) => (
-            <li key={r.title} className="grid gap-x-6 gap-y-0.5 py-2 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <li key={r.title} className="grid gap-x-6 gap-y-0.5 border-b px-4 py-2 text-xs last:border-b-0 sm:px-6 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)]">
               <span className="font-medium">{r.title}</span>
               <span className="text-ink-2">Before: {WORD[r.before].toLowerCase()}</span>
               <span className="text-ink-2">After: {WORD[r.after].toLowerCase()}</span>
@@ -177,9 +179,7 @@ export function SweepSection({ data, measured }: { data: SweepData; measured: st
           ))}
         </ul>
       </details>
-      <p className="mt-3 max-w-[90ch] text-xs text-ink-3">
-        {data.note} {measured}
-      </p>
-    </section>
+      <p className="border-t px-4 py-3 text-xs text-ink-2 sm:px-6 lg:pr-[calc(100%-92ch)]">{data.note}</p>
+    </Block>
   );
 }
