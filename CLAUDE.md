@@ -6,7 +6,7 @@ Read `docs/ARCHITECTURE.md` first. Rule of the project: agents suggest, experime
 - `npm run dev` builds the workers, then starts the app. `?mock=1` shows sample data with no shop.
 - `npm run gate` = typecheck, lint, unit tests, build. `npm run e2e` drives the real shop in Chromium.
 - `npx tsx scripts/record.ts [scenario]` records answers for the built-in outages through Claude Code (no API cost).
-- `npx tsx scripts/arena.ts practice` and `exam 1|2` make `src/data/practice.json`, `lessons.json` and `bench.json`.
+- `npx tsx scripts/arena.ts practice` and `exam 1|2|3` make `src/data/practice.json`, `lessons.json` and `bench.json`.
 
 ## Things that will bite you
 - **Recorded answers are found by a hash of the exact question.** Any change to a prompt, a lesson, the shop, the

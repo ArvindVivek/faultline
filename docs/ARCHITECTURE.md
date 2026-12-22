@@ -58,7 +58,7 @@ measures them from telemetry and adds them as suspects marked "outside".
 | Copy | What happens in it | What a real cause gives |
 | --- | --- | --- |
 | Untouched | Every change, same traffic | Fails |
-| Without it | The suspect never happens | Healthy |
+| Without it | The suspect never happens, for as long as the longest copy runs | Healthy |
 | On its own | Only the suspect happens | Fails |
 | Put back | Healthy first, then the suspect is applied to the same copy | Healthy, then fails |
 | Unrelated change | A harmless setting plus a restart of everything | Still fails |
@@ -147,6 +147,7 @@ day per visitor. If the store cannot be reached, no live call is made.
 
 - The shop is small and ours. Results here say nothing yet about a large company's systems.
 - Experiments prove the cause of the rebuilt outage. The gradual rollout is the check on the live shop.
+- A second fault that only shows up in some of the copies is not called proven. Faultline asks for a person instead.
 - Failures that depend on something never recorded will not rebuild. Those go to a person.
 - For a real company, the shop would be replaced by adapters for its telemetry, deploy history and a staging build.
   Those adapters are not built.
