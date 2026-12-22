@@ -206,14 +206,6 @@ dialog::backdrop {
     transform: translateX(100%);
   }
 }
-@keyframes draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
 
 .enter {
   animation: rise 180ms var(--ease) backwards;
@@ -223,13 +215,6 @@ dialog::backdrop {
 }
 .flow {
   animation: flow var(--flow, 1s) linear infinite;
-}
-.draw {
-  stroke-dasharray: 1;
-  animation: draw 1.5s var(--ease) 0.15s backwards;
-}
-.draw-label {
-  animation: fade 300ms var(--ease) var(--delay, 1s) backwards;
 }
 .working {
   position: relative;
