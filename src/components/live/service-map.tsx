@@ -155,8 +155,8 @@ function NodeCard({ id, stat, gauge, alarm }: { id: NodeId; stat: NodeStat | und
 export function ServiceMap({ nodes, gauge, alarm = null }: { nodes: NodeStat[]; gauge: Gauge | null; /** The part the alarm points at. */ alarm?: NodeId | null }) {
   const stats: Partial<Record<NodeId, NodeStat>> = Object.fromEntries(nodes.map((n) => [n.node, n]));
   return (
-    <div className="p-3 sm:px-6 sm:py-5">
-      <div className="relative mx-auto h-[372px] max-w-[980px] sm:h-[352px] xl:h-[clamp(352px,calc(100dvh-440px),540px)]">
+    <div className="p-3 sm:px-6 sm:py-4">
+      <div className="relative mx-auto h-[372px] max-w-[980px] sm:h-[352px] xl:h-[clamp(300px,calc(100dvh-580px),540px)]">
         <Edges stats={stats} tall />
         <Edges stats={stats} tall={false} />
         {(Object.keys(WIDE) as NodeId[]).map((id) => (
