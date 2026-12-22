@@ -1,0 +1,76 @@
+/**
+ * Practice and exam outages. A drill only counts if code can show it is fair: it raises the
+ * alarm, removing the causes heals it, and every listed cause really matters.
+ */
+import { plan, sameOp } from "../src/core/faults";
+import { runSpec } from "../src/core/lab/run";
+import { composeScenario } from "../src/core/scenarios";
+import type { ChangeOp, DecoyId, FaultId, IncidentFacts, RunSpec, Scenario } from "../src/core/types";
+import type { Capture } from "../src/core/shop/live";
+import { breakShop } from "./harness";
+import { freshDb } from "./node-db";
+
+export interface Drill {
+  scenario: Scenario;
+  accepted: boolean;
+  why: string;
+  /** Change ids of the true causes, in the captured incident. */
+  truth: string[];
+}
+
+export const truthOf = (s: Scenario, facts: IncidentFacts): string[] => {
+  const ops: ChangeOp[] = plan(s).causes.map((c) => c.op);
+  return facts.changes.filter((c) => ops.some((o) => sameOp(o, c.op))).map((c) => c.id);
+};
+
+export async function fails(facts: IncidentFacts, omit: string[]): Promise<boolean> {
+  const db = await freshDb();
+  try {
+    const spec: RunSpec = { id: `check:${omit.join("+")}`, arm: "fixed", suspects: omit, omit, variant: 0 };
+    return (await runSpec(db, facts, spec)).failed;
+  } finally {
+    await db.close();
+  }
+}
+
+export async function checkDrill(s: Scenario): Promise<{ drill: Drill; capture: Capture | null }> {
+  const reject = (why: string) => ({ drill: { scenario: s, accepted: false, why, truth: [] }, capture: null });
+  const broken = await breakShop(s);
+  if (!broken) return reject("The shop coped, so there was no outage.");
+  const { facts } = broken.capture;
+  const truth = truthOf(s, facts);
+  if (truth.length !== s.faults.length) return reject("The alarm rang before every cause had taken effect.");
+  if (!(await fails(facts, []))) return reject("The copy did not fail like the live shop.");
+  if (await fails(facts, truth)) return reject("Removing the causes did not heal the shop.");
+  if (truth.length === 2) {
+    const all = facts.changes.map((c) => c.id);
+    for (const [i, id] of truth.entries()) {
+      const other = truth[1 - i]!;
+      const healsWithoutIt = !(await fails(facts, [id]));
+      const otherIsEnough = await fails(facts, all.filter((x) => x !== other));
+      if (healsWithoutIt && otherIsEnough) continue; // cannot happen for a fair pair, kept for safety
+      if (!healsWithoutIt && !(await fails(facts, all.filter((x) => x !== id)))) return reject("One of the two causes does nothing, so there is no single right answer.");
+    }
+  }
+  return { drill: { scenario: s, accepted: true, why: "It breaks the shop, and removing the causes heals it.", truth }, capture: broken.capture };
+}
+
+/** The exam is fixed here in code. The Saboteur never sees it and practice never uses it. */
+const ALL: DecoyId[] = ["banner_deploy", "receipt_deploy", "label_deploy", "log_setting"];
+const exam: [FaultId[], DecoyId[], boolean][] = [
+  [["connection_leak"], ALL, false],
+  [["memory_leak"], ["receipt_deploy", "label_deploy", "log_setting"], false],
+  [["missing_index"], ["banner_deploy", "receipt_deploy", "log_setting"], true],
+  [["bad_deploy"], ["banner_deploy", "receipt_deploy", "label_deploy"], false],
+  [["small_pool"], ["banner_deploy", "receipt_deploy", "label_deploy"], false],
+  [["chatty_deploy"], ["banner_deploy", "label_deploy", "log_setting"], false],
+  [["slow_bank"], ["receipt_deploy", "banner_deploy", "log_setting"], false],
+  [["short_timeout"], ["receipt_deploy", "label_deploy"], true],
+  [["slow_bank", "short_timeout"], ["banner_deploy", "label_deploy", "log_setting"], false],
+  [["traffic_spike", "smaller_payment_pool"], ["banner_deploy", "receipt_deploy", "log_setting"], false],
+  [["missing_index", "bad_deploy"], ["banner_deploy", "log_setting"], false],
+  [["bad_deploy", "short_timeout"], ["banner_deploy", "receipt_deploy"], false],
+];
+export const EXAM = exam.map(([f, d, n]) => composeScenario(f, d, n));
+
+export const DECOYS = ALL;

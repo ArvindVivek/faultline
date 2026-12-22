@@ -77,7 +77,8 @@ export interface PlannedChange {
 export function plan(s: Scenario): { causes: PlannedChange[]; decoys: PlannedChange[] } {
   const causes = s.faults.map((f, i) => ({ at: i === 0 ? CAUSE_AT : SECOND_CAUSE_AT, op: faultOp(f, s.faults) }));
   const onset = Math.max(...s.faults.map((f) => ONSET[f]));
-  const decoys = s.decoys.map((d, i) => ({ at: onset - 500 + i * 400, op: decoyOp(d) }));
+  // Every second one lands before the cause, so neither "blame the newest" nor "blame the oldest" works.
+  const decoys = s.decoys.map((d, i) => ({ at: i % 2 === 0 ? onset - 500 + i * 200 : 2000 + i * 500, op: decoyOp(d) }));
   return { causes, decoys };
 }
 
