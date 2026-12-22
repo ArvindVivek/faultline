@@ -1,123 +1,65 @@
-import { ArrowRight } from "lucide-react";
-import Link from "next/link";
 import { REAL_EXAMPLE } from "@/components/example/real";
-import { FourCopies } from "@/components/landing/four-copies";
-import { HeroTrace } from "@/components/landing/hero-trace";
-import { ProductExample } from "@/components/landing/product-example";
-import { Logo } from "@/components/logo";
-import { buttonClass } from "@/components/classes";
+import { Closing } from "@/components/landing/closing";
+import { Hero, TopBar } from "@/components/landing/hero";
+import { Proof, type ProofFacts } from "@/components/landing/proof";
+import { Stage } from "@/components/landing/stage";
+import { Story, type StoryFacts } from "@/components/landing/story";
+import { TryIt, type Recording, type TryFacts } from "@/components/landing/try-it";
+import type { SweepData } from "@/components/sweep";
+import { FAULT_INFO } from "@/core/scenarios";
+import type { ArmKind, IncidentView } from "@/core/types";
+import sweepJson from "@/data/sweep.json";
+import { pct } from "@/lib/format";
+import "./landing.css";
 
-const PARTS = [
-  { title: "Agents suggest.", text: "Three AI investigators read requests, queries and changes. A fourth turns what they found into at most three theories. They can look, but they cannot touch the shop." },
-  { title: "Experiments test.", text: "The outage is rebuilt in throwaway copies with the same recorded requests. One suspect is left out, then put back. Each test runs three times." },
-  { title: "Code decides.", text: "A short function reads the results and says proven, ruled out or not proven. No AI is involved, so the same results always give the same answer." },
-];
+/** The recording covers this much shop time. Healthy copies ran on for longer, which adds nothing here. */
+function recording(view: IncidentView, arm: ArmKind, suspect?: string): Recording {
+  const run = view.runs.find((r) => r.spec.arm === arm && (!suspect || r.spec.suspects[0] === suspect))?.result;
+  if (!run) throw new Error(`The recorded example has no ${arm} copy for ${suspect ?? "the outage"}`);
+  return { failed: run.failed, series: run.series.filter((s) => s.at <= view.facts.tapeEnd).map((s) => s.errorRate) };
+}
 
-const LIMITS = [
-  { title: "The shop is ours.", text: "It is a small demo shop that runs in your browser on its own clock. The database is real Postgres. The shoppers and the bank are made up." },
-  { title: "A copy is not the live shop.", text: "Experiments prove what caused the rebuilt outage. The gradual rollout then checks that the repair holds on live traffic, and undoes it if not." },
-  { title: "Sometimes the answer is \u201cnot proven\u201d.", text: "When no theory passes, Faultline says so, changes nothing and hands a person everything it ruled out." },
-];
+function example(view: IncidentView): { story: StoryFacts; trial: TryFacts } {
+  const before = (id: string) => {
+    const at = view.facts.changes.find((c) => c.id === id)?.at;
+    if (at === undefined) throw new Error(`The recorded example has no change ${id}`);
+    return String((view.facts.detectedAt - at) / 1000);
+  };
+  return {
+    story: { failing: pct(view.facts.fingerprint.errorRate) },
+    trial: {
+      untouched: recording(view, "untouched"),
+      without: { coupon: recording(view, "fixed", "c1"), banner: recording(view, "fixed", "c2") },
+      before: { coupon: before("c1"), banner: before("c2") },
+    },
+  };
+}
 
-const WRAP = "mx-auto w-full max-w-[1168px] px-4 sm:px-6";
+function proof(data: SweepData): ProofFacts {
+  const faults = Object.values(FAULT_INFO).map((f) => f.label);
+  const cells = data.rows.map((r) => {
+    const at = r.truth.map((t) => faults.indexOf(t)).sort((a, b) => a - b);
+    const col = at[0] ?? -1;
+    if (col < 0) throw new Error(`The sweep names a fault the shop does not have: ${r.title}`);
+    return { row: at[1] ?? col, col, title: r.title, before: r.before === "right", after: r.after === "right" };
+  });
+  cells.sort((a, b) => a.row - b.row || a.col - b.col);
+  return { faults, cells, before: data.before.right, after: data.after.right };
+}
 
 export default function Landing() {
+  const real = REAL_EXAMPLE && example(REAL_EXAMPLE);
   return (
-    <div className="overflow-x-clip">
-      <header className={`${WRAP} flex h-16 items-center justify-between`}>
-        <Logo />
-        <nav aria-label="Main" className="flex items-center gap-1">
-          <Link href="/app/how-it-works" className={buttonClass("quiet", "sm", "max-sm:hidden")}>
-            How it works
-          </Link>
-          <Link href="/app" className={buttonClass("plain")}>
-            Open the app
-          </Link>
-        </nav>
-      </header>
-
+    <div className="lp">
+      <Stage />
+      <TopBar />
       <main>
-        <section className={`${WRAP} pt-14 pb-10 sm:pt-20 sm:pb-14`}>
-          <h1 className="text-[clamp(40px,7vw,76px)] leading-[1.02] font-semibold tracking-[-0.04em]">
-            Don&rsquo;t guess the cause.
-            <br />
-            Prove it.
-          </h1>
-          <div className="mt-6 flex flex-wrap items-end justify-between gap-x-12 gap-y-7">
-            <p className="max-w-[52ch] text-[17px] leading-[27px] text-ink-2">Faultline rebuilds an outage in throwaway copies, tests every suspect by experiment, and repairs only what it can prove.</p>
-            <div className="flex flex-wrap gap-2.5">
-              <Link href="/app" className={buttonClass("primary", "lg")}>
-                Break the shop <ArrowRight size={16} aria-hidden />
-              </Link>
-              <Link href="/app/how-it-works" className={buttonClass("plain", "lg")}>
-                How it works
-              </Link>
-            </div>
-          </div>
-        </section>
-        <HeroTrace />
-
-        {REAL_EXAMPLE && (
-        <section className={`${WRAP} pt-20 sm:pt-28`}>
-          <h2 className="max-w-[24ch] text-[clamp(26px,3.6vw,38px)] leading-[1.12] tracking-[-0.03em]">The last change is the first suspect. It is often innocent.</h2>
-          <p className="mt-3 max-w-[62ch] text-base text-ink-2">Here a banner went live seconds before adding to cart broke. The experiments cleared it and found the real cause, an earlier change to the cart.</p>
-          <div className="mt-9">
-            <ProductExample view={REAL_EXAMPLE} />
-          </div>
-        </section>
-        )}
-
-        {REAL_EXAMPLE && (
-        <section className={`${WRAP} pt-24 sm:pt-32`}>
-          <h2 className="max-w-[24ch] text-[clamp(26px,3.6vw,38px)] leading-[1.12] tracking-[-0.03em]">Four copies of one outage</h2>
-          <p className="mt-3 max-w-[62ch] text-base text-ink-2">Every copy starts from the same recorded requests, and new shoppers follow if it needs a longer look. Only one thing differs. A cause is proven when all four come out exactly like this, and it can also break a healthy copy on its own.</p>
-          <div className="mt-9">
-            <FourCopies view={REAL_EXAMPLE} />
-          </div>
-          <p className="mt-3 text-xs text-ink-3">A real run, recorded. Lines show the share of all requests that failed.</p>
-        </section>
-        )}
-
-        <section className={`${WRAP} pt-24 sm:pt-32`}>
-          <div className="grid gap-10 border-t pt-10 md:grid-cols-3">
-            {PARTS.map((p) => (
-              <div key={p.title}>
-                <h2 className="text-[26px] leading-8 tracking-[-0.025em]">{p.title}</h2>
-                <p className="mt-3 max-w-[44ch] text-base text-ink-2">{p.text}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className={`${WRAP} grid gap-x-16 gap-y-8 py-24 sm:py-32 md:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]`}>
-          <h2 className="text-[clamp(26px,3.6vw,38px)] leading-[1.12] tracking-[-0.03em]">What it does not claim</h2>
-          <dl className="divide-y border-y">
-            {LIMITS.map((l) => (
-              <div key={l.title} className="py-5">
-                <dt className="text-lg font-semibold">{l.title}</dt>
-                <dd className="mt-1 max-w-[64ch] text-base text-ink-2">{l.text}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        <Hero />
+        {real && <Story facts={real.story} />}
+        {real && <TryIt facts={real.trial} />}
+        <Proof facts={proof(sweepJson as SweepData)} />
+        <Closing />
       </main>
-
-      <footer className="border-t">
-        <div className={`${WRAP} flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-7`}>
-          <Logo className="text-ink-2" />
-          <nav aria-label="Footer" className="flex flex-wrap gap-1">
-            <Link href="/app" className={buttonClass("quiet")}>
-              Live system
-            </Link>
-            <Link href="/app/practice" className={buttonClass("quiet")}>
-              Measured results
-            </Link>
-            <Link href="/app/how-it-works" className={buttonClass("quiet")}>
-              How it works
-            </Link>
-          </nav>
-        </div>
-      </footer>
     </div>
   );
 }
