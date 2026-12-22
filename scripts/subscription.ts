@@ -15,7 +15,7 @@ const queue: (() => void)[] = [];
 const AT_ONCE = 3;
 export let calls = 0;
 
-async function claude(model: string, system: string, input: string, schema: object): Promise<unknown> {
+export async function claude(model: string, system: string, input: string, schema: object): Promise<unknown> {
   if (running >= AT_ONCE) await new Promise<void>((r) => queue.push(r));
   running++;
   calls++;

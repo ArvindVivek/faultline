@@ -55,7 +55,11 @@ export async function checkDrill(s: Scenario): Promise<{ drill: Drill; capture: 
   return { drill: { scenario: s, accepted: true, why: "It breaks the shop, and removing the causes heals it.", truth }, capture: broken.capture };
 }
 
-/** The exam is fixed here in code. The Saboteur never sees it and practice never uses it. */
+/**
+ * The exams are fixed here in code, and practice never uses them. Running the first one exposed a
+ * flaw in an extra test. Fixing it means the first exam is no longer unseen, so the second was
+ * written before the fixed version ran, and it is the one that counts.
+ */
 const ALL: DecoyId[] = ["banner_deploy", "receipt_deploy", "label_deploy", "log_setting"];
 const exam: [FaultId[], DecoyId[], boolean][] = [
   [["connection_leak"], ALL, false],
@@ -71,6 +75,21 @@ const exam: [FaultId[], DecoyId[], boolean][] = [
   [["missing_index", "bad_deploy"], ["banner_deploy", "log_setting"], false],
   [["bad_deploy", "short_timeout"], ["banner_deploy", "receipt_deploy"], false],
 ];
-export const EXAM = exam.map(([f, d, n]) => composeScenario(f, d, n));
+const second: [FaultId[], DecoyId[], boolean][] = [
+  [["traffic_spike"], ["banner_deploy", "receipt_deploy", "log_setting"], false],
+  [["smaller_payment_pool"], ["banner_deploy", "label_deploy", "receipt_deploy"], false],
+  [["missing_index"], ["label_deploy", "banner_deploy", "receipt_deploy"], false],
+  [["connection_leak"], ["log_setting", "label_deploy", "receipt_deploy"], true],
+  [["memory_leak"], ["banner_deploy", "log_setting", "label_deploy"], false],
+  [["chatty_deploy"], ["receipt_deploy", "log_setting", "banner_deploy"], false],
+  [["small_pool"], ["label_deploy", "log_setting", "banner_deploy"], false],
+  [["slow_bank", "short_timeout"], ["receipt_deploy", "log_setting"], false],
+  [["slow_bank", "bad_deploy"], ["label_deploy", "log_setting", "receipt_deploy"], false],
+  [["memory_leak", "bad_deploy"], ["banner_deploy", "log_setting"], false],
+  [["memory_leak", "short_timeout"], ["label_deploy", "receipt_deploy"], false],
+  [["missing_index", "short_timeout"], ["banner_deploy", "label_deploy"], false],
+];
+const make = (list: typeof exam) => list.map(([f, d, n]) => composeScenario(f, d, n));
+export const EXAMS = [make(exam), make(second)] as const;
 
 export const DECOYS = ALL;

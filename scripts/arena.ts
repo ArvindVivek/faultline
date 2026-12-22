@@ -2,7 +2,7 @@
  * The practice arena, run offline.
  *   practice  A Saboteur invents outages, a Coach writes advice from what the Lead got wrong,
  *             and advice is kept only if it fixes some drills and breaks none.
- *   exam      Twelve fixed outages that practice never saw, answered by each method.
+ *   exam 1|2  Twelve fixed outages that practice never saw, answered by each method.
  * AI answers come from headless Claude Code and are saved, so a rerun repeats the same result.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -15,7 +15,7 @@ import { canonical, sha256 } from "../src/core/engine/hash";
 import { changeTitle, plan } from "../src/core/faults";
 import { DECOY_INFO, FAULT_INFO, composeScenario } from "../src/core/scenarios";
 import type { DecoyId, FaultId, IncidentView, Scenario } from "../src/core/types";
-import { EXAM, checkDrill, type Drill } from "./drills";
+import { EXAMS, checkDrill, type Drill } from "./drills";
 import { runIncident } from "./harness";
 import { claude, recordingAsk } from "./subscription";
 
@@ -71,7 +71,7 @@ Combine one or two faults with two to four misleading changes. Prefer combinatio
 const COACH = `You coach the lead investigator of outages in a small online shop. You see its first theories and the true causes. Write one short piece of general advice (at most 35 words) that would have led it to the right first theory in the drills it got wrong, without harming the ones it got right. Never mention a specific change id, and never tell it to always blame one kind of change.`;
 
 async function practice(): Promise<void> {
-  const taken = new Set(EXAM.map((s) => s.id));
+  const taken = new Set(EXAMS.flat().map((s) => s.id));
   const drills: Drill[] = [];
   const kept: { drill: Drill; input: Record<string, unknown> }[] = [];
   for (let round = 0; round < 2; round++) {
@@ -83,7 +83,7 @@ async function practice(): Promise<void> {
       {
         faults: FAULTS.map((id) => ({ id, does: FAULT_INFO[id].plain })),
         misleading: DECOYS.map((id) => ({ id, does: DECOY_INFO[id].plain })),
-        alreadyUsed: [...EXAM, ...drills.map((d) => d.scenario)].map((s) => ({ faults: s.faults, misleading: s.decoys })),
+        alreadyUsed: [...EXAMS[0], ...drills.map((d) => d.scenario)].map((s) => ({ faults: s.faults, misleading: s.decoys })),
         leadGotWrong: wrong,
         howMany: 6,
       },
@@ -168,7 +168,8 @@ const SOLO = PROMPTS["lead.theories"].replace(/Your job:[\s\S]*/, "")
   .replace(/You suggest\.[^\n]*never claim certainty\./, "Read all the evidence and name the cause yourself.") +
   `Answer with the change ids that together caused the outage: one id, or two if both were needed or both did damage. If you truly cannot tell, answer with an empty list.`;
 
-async function exam(): Promise<void> {
+async function exam(number: 1 | 2): Promise<void> {
+  const EXAM = EXAMS[number - 1]!;
   const lessons = JSON.parse(readFileSync(file("../src/data/lessons.json"), "utf8")) as string[];
   const mark = (got: string[], truth: string[]) => (got.length === 0 ? "unsure" : sameSet(got, truth) ? "right" : "wrong") as "right" | "wrong" | "unsure";
   const proven = (v: IncidentView) => (v.outcome === "resolved" ? (v.theories.find((t) => t.verdict?.status === "proven")?.suspects ?? []) : []);
@@ -219,7 +220,7 @@ async function exam(): Promise<void> {
     ],
     rows,
   };
-  writeFileSync(file("../src/data/bench.json"), `${JSON.stringify(data, null, 1)}\n`);
+  writeFileSync(file(number === 2 ? "../src/data/bench.json" : "./data/exam-1-after-fix.json"), `${JSON.stringify(data, null, 1)}\n`);
   console.log(data.note);
 }
 
@@ -235,6 +236,6 @@ async function soloEvidence(s: Scenario): Promise<unknown> {
 }
 
 if (process.argv[2] === "practice") await practice();
-else if (process.argv[2] === "exam") await exam();
+else if (process.argv[2] === "exam") await exam(process.argv[3] === "1" ? 1 : 2);
 else throw new Error("say practice or exam");
 process.exit(0);
