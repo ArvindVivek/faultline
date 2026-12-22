@@ -1,0 +1,28 @@
+# Faultline: working notes
+
+Read `docs/ARCHITECTURE.md` first. Rule of the project: agents suggest, experiments test, code decides.
+
+## Commands
+- `npm run dev` builds the workers, then starts the app. `?mock=1` shows sample data with no shop.
+- `npm run gate` = typecheck, lint, unit tests, build. `npm run e2e` drives the real shop in Chromium.
+- `npx tsx scripts/record.ts [scenario]` records answers for the built-in outages through Claude Code (no API cost).
+- `npx tsx scripts/arena.ts practice` and `exam 1|2` make `src/data/practice.json`, `lessons.json` and `bench.json`.
+
+## Things that will bite you
+- **Recorded answers are found by a hash of the exact question.** Any change to a prompt, a lesson, the shop, the
+  scenarios or the evidence text makes them miss, and the app falls back to live AI or rules. Raise `PROMPT_VERSION`
+  when a prompt changes, reset `public/recordings.json` to `{}`, and record all six again.
+- **Never use real time or `Math.random` in `src/core/shop`, `sim` or `lab`.** It breaks exact rebuilds.
+- **`src/core` is bundled into web workers.** No Node or Next imports there.
+- **An extra test needs a sound expectation.** "Different shoppers, suspect still there" once rejected true causes,
+  because a quieter crowd does not trigger some outages at all. See `counterTests`.
+- **A call cut off by our own timeout is a lower bound, not an answer time.** See `bankSlowdown`.
+- **Exams are never used for practice.** If a fix comes from an exam result, write a new exam before grading the fix.
+- Tests and scripts are slow on a busy Mac. Split them and check `uptime` before blaming the code.
+
+## Secrets and spending
+- The API key exists only in the deployed app. Local work uses fakes, recorded answers or Claude Code.
+- Caps live in `src/server/store.ts` and are enforced by `faultline.reserve` in Supabase. The database project is
+  shared with other apps, so only touch the `faultline` schema.
+
+@AGENTS.md
