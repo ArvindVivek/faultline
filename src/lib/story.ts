@@ -43,6 +43,9 @@ export const TEST_ARMS = ["fixed", "isolation", "putback", "unrelated"] as const
 /** Reading speeds, tuned by watching the whole story: about two minutes for one plain outage. */
 const MS = { think: 2600, lookup: 1700, answer: 6500, item: 2800, copy: 1500, arm: 3400, verdict: 4200, proof: 6000, diff: 5200, step: 3600 };
 
+/** Long enough to read a text that an agent wrote: about 260 words a minute, after it has arrived. */
+const toRead = (text: string | undefined, atLeast: number): number => Math.max(atLeast, 2600 + (text?.split(/\s+/).length ?? 0) * 240);
+
 const beat = (ms: number, ready = true): Beat => ({ ms, ready });
 
 export const runsOf = (view: IncidentView, theory: TheoryView, arm: RunSpec["arm"]) =>
@@ -94,7 +97,7 @@ export function toScenes(view: IncidentView): Scene[] {
         const a = view.agents[who];
         if (!a) return;
         const answer = a.answer;
-        add({ id: `agent:${who}`, kind: "agent", step: "investigate", agent: who, beats: [beat(MS.think), ...(answer?.tools ?? []).map(() => beat(MS.lookup)), beat(MS.answer, !!answer)] });
+        add({ id: `agent:${who}`, kind: "agent", step: "investigate", agent: who, beats: [beat(MS.think), ...(answer?.tools ?? []).map(() => beat(MS.lookup)), beat(toRead(answer?.summary, MS.answer), !!answer)] });
         if (!answer) return;
       }
       for (const round of [1, 2, 3]) {
@@ -102,7 +105,7 @@ export function toScenes(view: IncidentView): Scene[] {
         const who = round === 1 ? "lead" : round === 2 ? "lead_revised" : undefined;
         const started = who ? view.agents[who] : all[0];
         if (!started) break;
-        add({ id: `theories:${round}`, kind: "theories", step: "theories", round, agent: who, beats: [beat(MS.think), ...(all.length ? all : [null]).map((t) => beat(MS.item, t !== null))] });
+        add({ id: `theories:${round}`, kind: "theories", step: "theories", round, agent: who, beats: [beat(MS.think), ...(all.length ? all : [null]).map((t) => beat(toRead(t?.claim, MS.item), t !== null))] });
         if (all.length === 0 && !(round === 2 && view.agents.lead_revised?.answer)) return;
         if (all.length > 0 && !tests(round)) return;
         // Only this round: a later one may already hold the proof when the engine is far ahead.
