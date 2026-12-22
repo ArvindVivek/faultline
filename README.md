@@ -6,7 +6,7 @@ When a website breaks, the usual suspect is whatever the team changed last, and 
 
 The whole thing runs on a small online shop that lives in your browser tab, with a real Postgres database, so you can break it however you like and watch it get fixed.
 
-LIVE_URL_LINE
+**Live:** https://prove-faultline.vercel.app
 
 ## Try it in a minute
 
