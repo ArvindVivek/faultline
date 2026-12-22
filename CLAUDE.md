@@ -6,7 +6,9 @@ Read `docs/ARCHITECTURE.md` first. Rule of the project: agents suggest, experime
 - `npm run dev` builds the workers, then starts the app. `?mock=1` shows sample data with no shop.
 - `npm run gate` = typecheck, lint, unit tests, build. `npm run e2e` drives the real shop in Chromium.
 - `npx tsx scripts/record.ts [scenario]` records answers for the built-in outages through Claude Code (no API cost).
-- `npx tsx scripts/arena.ts practice` and `exam 1|2|3` make `src/data/practice.json`, `lessons.json` and `bench.json`.
+- `npx tsx scripts/arena.ts practice` and `exam 1|2|3|4` make `src/data/practice.json`, `lessons.json` and `bench.json` (newest exam).
+- `npx tsx scripts/sweep.ts <part> <parts>` runs all 55 outages a visitor can build with no AI, then `sweep.ts publish`.
+- `npx tsx scripts/build-example.ts` saves the real run the landing page shows.
 
 ## Things that will bite you
 - **Recorded answers are found by a hash of the exact question.** Any change to a prompt, a lesson, the shop, the
@@ -16,13 +18,17 @@ Read `docs/ARCHITECTURE.md` first. Rule of the project: agents suggest, experime
 - **`src/core` is bundled into web workers.** No Node or Next imports there.
 - **An extra test needs a sound expectation.** "Different shoppers, suspect still there" once rejected true causes,
   because a quieter crowd does not trigger some outages at all. See `counterTests`.
+- **A copy that stops early can hide a second failure.** Slow ones need about 35 s of shop time, so copies run 45 s past
+  the recording (`AFTER_MS`). Shorten that and half a cause passes as the whole one. Run the sweep after any lab change.
+- **Score the proven cause, not the outcome.** Exams once hid a wrong proof behind the failed repair that followed it.
+- **`src/server/inputs.ts` lists exactly what each step may receive.** Change what the engine sends and it must change too.
 - **A call cut off by our own timeout is a lower bound, not an answer time.** See `bankSlowdown`.
 - **Exams are never used for practice.** If a fix comes from an exam result, write a new exam before grading the fix.
 - Tests and scripts are slow on a busy Mac. Split them and check `uptime` before blaming the code.
 
 ## Secrets and spending
 - The API key exists only in the deployed app. Local work uses fakes, recorded answers or Claude Code.
-- Caps live in `src/server/store.ts` and are enforced by `faultline.reserve` in Supabase. The database project is
+- Caps live in `src/server/store.ts` and are enforced by `faultline.reserve_for` in Supabase. The database project is
   shared with other apps, so only touch the `faultline` schema.
 
 @AGENTS.md

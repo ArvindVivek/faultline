@@ -58,7 +58,7 @@ measures them from telemetry and adds them as suspects marked "outside".
 | Copy | What happens in it | What a real cause gives |
 | --- | --- | --- |
 | Untouched | Every change, same traffic | Fails |
-| Without it | The suspect never happens, for as long as the longest copy runs | Healthy |
+| Without it | The suspect never happens | Healthy the whole way |
 | On its own | Only the suspect happens | Fails |
 | Put back | Healthy first, then the suspect is applied to the same copy | Healthy, then fails |
 | Unrelated change | A harmless setting plus a restart of everything | Still fails |
@@ -66,11 +66,20 @@ measures them from telemetry and adds them as suspects marked "outside".
 Each runs three times: once on the exact traffic, twice with shoppers arriving up to 60 ms earlier or later. The last
 row matters because many outages go away after any restart, which makes the wrong fix look like a cure.
 
+The recording lasts about 14 seconds of shop time, which is too short to clear anyone. So every copy that could end
+healthy keeps going for 45 seconds more with new shoppers, arriving as fast as they were when the recording ended, and
+stops the moment it fails. Before this, a copy could look healthy only because a second, slower failure had not shown
+yet, and half a cause passed as the whole one in 6 of the 55 outages a visitor can build. `scripts/sweep.ts` runs all
+55, and the Practice page shows them before and after.
+
 ## Deciding (`src/core/verdict.ts`)
 
 `decideCause` is about 20 lines with no AI in it. A missing, mixed or broken run can only end in "not proven".
+A proof is still only as good as the copies behind it: a second failure that needs more than about a minute to show
+would be missed.
 
-If no single theory holds, code asks two questions of every change: does removing it help, and does it break the shop
+If no theory holds, the Lead is shown what every copy did and answers once more. Its new theories take the same tests.
+If those fail too, or there is no AI, code asks two questions of every change: does removing it help, and does it break the shop
 alone? That separates changes that only do harm together from two failures that happened at once. The combined
 theory then has to pass every test above.
 
@@ -79,16 +88,17 @@ theory then has to pass every test above.
 | Agent | Model | Job |
 | --- | --- | --- |
 | Traces, Data, Changes | Claude Haiku 5.5 | Each looks at one kind of evidence, asks for up to three lookups, and reports up to three findings |
-| Lead | Claude Opus 5.6 | Turns findings into one to three rival theories |
+| Lead | Claude Opus 5.6 | Turns findings into one to three rival theories, and thinks again if the experiments prove none of them |
 | Skeptic | Claude Haiku 5.5 | Picks extra tests that could sink the leading theory |
 | Fixer | Claude Haiku 5.5 | Orders the repairs that code offers |
 | Saboteur, Coach (offline) | Claude Opus 5.6 | Invent practice outages, and write advice from what went wrong |
 
-An incident takes at most nine short calls. Agents return ids and short text in a fixed shape, never commands. The
+An incident takes nine short calls, or ten when the Lead needs a second look. Agents return ids and short text in a fixed shape, never commands. The
 gate (`engine/gate.ts`) stops any tool, change, test or evidence id that does not exist.
 
-**With no AI at all, Faultline still works.** It tests the newest changes first and then combinations. The agents make
-it faster and explain what happened, but correctness does not depend on them.
+**With no AI at all, Faultline still works.** It tests the newest changes first and then combinations, and that alone
+proved the exact cause in all 55 outages of the sweep. The agents choose what to test first and explain what happened.
+They never decide.
 
 ### Where an answer comes from
 1. **Recorded.** The shop is repeatable, so the same outage asks exactly the same questions. Answers for the built-in
@@ -139,9 +149,9 @@ appears and the same kind of change is present, that theory is tested first. It 
 | Website and `/api/agent` | Next.js on Vercel |
 | Saved answers and the AI budget | Supabase Postgres, reachable only with the server's key |
 
-**The budget cannot be passed by many calls at once.** `faultline.reserve` takes a lock and sets aside the worst-case
-cost before each call, and `settle` replaces it with the real cost. The caps are $5 in total, $1 a day and 60 calls a
-day per visitor. If the store cannot be reached, no live call is made.
+**The budget cannot be passed by many calls at once.** `faultline.reserve_for` takes a lock and sets aside the worst-case
+cost before each call, and `settle_for` replaces it with the real cost. The caps are $5 in total, $1 a day, and
+60 calls or $0.30 a day per visitor. Each step accepts only evidence in the exact shape the engine sends. If the store cannot be reached, no live call is made.
 
 ## What this does not prove
 
