@@ -92,4 +92,4 @@ The shop is small and it is mine, so these results say nothing yet about a large
 
 ## Credits
 
-Built by Arvind Vivekanandan during the Zyrelyx Global AI Hackathon in December 2026, with help from Claude Code. It uses Next.js, React, three.js, PGlite, Tailwind CSS, Supabase, Claude Opus 5.6 and Claude Haiku 5.5. The full list with licenses is in [docs/TECHNOLOGY.md](docs/TECHNOLOGY.md).
+Built by Arvind Vivekanandan during the Zyrelyx Global AI Hackathon in December 2026, with help from Claude Code. It uses Next.js, React, PGlite, Tailwind CSS, Supabase, Claude Opus 5.6 and Claude Haiku 5.5. The full list with licenses is in [docs/TECHNOLOGY.md](docs/TECHNOLOGY.md).
