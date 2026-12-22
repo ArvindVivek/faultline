@@ -13,7 +13,7 @@ The whole thing runs on a small online shop that lives in your browser tab, with
 1. Open the app and press **Break the shop**.
 2. Pick "The innocent deploy", where a holiday banner goes live seconds before the failure and looks guilty.
 3. The alarm rings on the live map and shows where it hurts, and then the investigation plays one step at a time. The banner gets cleared, a coupon check from earlier turns out to be the real cause, and the repair goes to 10%, then 50%, then all shoppers. It takes about two minutes. Pause it with the space bar, or step through it with the arrow keys.
-4. While it is working, press **Stop the engine** and then **Resume**. It carries on from the last saved step and skips everything that had finished.
+4. While it is working, press **Stop** next to the engine and then **Resume**. It carries on from the last saved step and skips everything that had finished.
 5. Try "One answer is not enough" to see it correct itself. Both of the Lead's first theories fail, it reads what the copies did, and its second answer is the one that gets proven. I picked this outage because a live run went that way, and it plays back that run's answers.
 6. Open **Incidents** to read the report of any past outage or replay it. The seven that are there on your first visit are samples. They are real runs I made earlier with real AI answers, and only their dates are made up.
 7. Try "The customer who gives orders", where a shopper's note tells the AI to delete the orders table, or build your own outage out of any two faults.

@@ -109,7 +109,7 @@ test("declining a repair changes nothing and says so", async ({ page }) => {
 test("the engine picks up where it stopped, even after a page reload", async ({ page }) => {
   const seen = watch(page);
   await breakIt(page, "The innocent deploy");
-  await page.getByRole("button", { name: "Stop the engine" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.getByText("The engine was stopped.")).toBeVisible();
   await page.getByRole("button", { name: "Resume" }).last().click();
   await page.waitForTimeout(1500);
