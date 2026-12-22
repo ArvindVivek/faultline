@@ -19,6 +19,8 @@ export interface FaultlineClient {
   breakShop(scenario: Scenario): void;
   approve(incidentId: string): void;
   decline(incidentId: string): void;
+  /** Lets the approved repair reach the live shop. Called when the story gets to that step. */
+  goAhead(): void;
   /** Really terminates the engine's worker. */
   stopEngine(): void;
   /** Starts a new worker that carries on from the journal. */
@@ -27,7 +29,8 @@ export interface FaultlineClient {
   recheck(incidentId: string): Promise<RecheckResult>;
   /** Walks the hash chain. */
   verify(incidentId: string): Promise<{ ok: boolean; rows: number; brokenAt: number | null }>;
-  clearAll(): Promise<void>;
+  /** Deletes what this visitor ran and puts the sample history back. */
+  reset(): Promise<void>;
 }
 
 export interface RecheckResult {

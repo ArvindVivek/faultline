@@ -6,12 +6,14 @@ import type { Capture } from "@/core/shop/live";
 import { SCENARIOS, composeScenario } from "@/core/scenarios";
 import type { DecoyId, FaultId, JournalRow, Scenario } from "@/core/types";
 import type { FromEngine, FromShop, ToEngine, ToShop } from "@/workers/messages";
-import { allRows, clearAll, memoryStore, saveCapture } from "@/workers/storage";
+import { allRows, clearAll, memoryStore, saveCapture, saveHistory } from "@/workers/storage";
 import type { FaultlineClient, RecheckResult } from "./client-types";
 import type { ClientStore } from "./faultline-context";
 import { LabPool, benchCount } from "./lab-pool";
 
 const SCENARIO_KEY = "faultline:scenarios";
+/** Incidents that came with the app. Everything after them was run by the visitor. */
+export const SAMPLES = 7;
 
 /**
  * The page's side of the system. It starts the shop, the lab and the engine in their own
@@ -133,9 +135,8 @@ export function createRealStore(): ClientStore {
       return;
     }
     set({ statusNote: "Starting Postgres and the shop in your browser" });
-    for (const r of await allRows()) rows.set(r.incidentId, [...(rows.get(r.incidentId) ?? []), r]);
-    for (const id of rows.keys()) refresh(id);
-    set({ memory: await memoryStore.list() });
+    if ((await allRows()).length === 0) await loadSamples();
+    await readHistory();
 
     // An incident left open by a reload carries on: the same outage is rebuilt, then the engine resumes.
     const open = state.active;
@@ -147,6 +148,21 @@ export function createRealStore(): ClientStore {
       fastForwardTo: open.facts.tapeEnd,
       ...(finished ? { repaired: { key: `${open.id}:${open.repair!.id}:direct`, actions: open.repair!.actions, changes: open.facts.changes } } : {}),
     });
+  }
+
+  /** Without it the app still works, only emptier. */
+  async function loadSamples(): Promise<void> {
+    try {
+      await saveHistory((await (await fetch("/sample-history.json")).json()) as Parameters<typeof saveHistory>[0]);
+    } catch (e) {
+      console.warn("sample history:", e);
+    }
+  }
+
+  async function readHistory(): Promise<void> {
+    for (const r of await allRows()) rows.set(r.incidentId, [...(rows.get(r.incidentId) ?? []), r]);
+    for (const id of rows.keys()) refresh(id);
+    set({ memory: await memoryStore.list() });
   }
 
   async function recheck(id: string): Promise<RecheckResult> {
@@ -186,6 +202,7 @@ export function createRealStore(): ClientStore {
     },
     approve: () => decide("approve"),
     decline: () => decide("decline"),
+    goAhead: () => engine?.postMessage({ type: "go_ahead" } satisfies ToEngine),
     stopEngine() {
       if (!engine) return;
       engine.terminate();
@@ -201,14 +218,16 @@ export function createRealStore(): ClientStore {
     },
     recheck,
     verify: (id) => verifyChain(rows.get(id) ?? []),
-    async clearAll() {
+    async reset() {
       engine?.terminate();
       engine = null;
       pool?.close();
       pool = null;
       await clearAll();
       rows.clear();
+      await loadSamples();
       set({ incidents: [], active: null, memory: [], engine: "idle", breaking: false });
+      await readHistory();
       startShop({ scenario: null });
     },
   };

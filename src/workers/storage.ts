@@ -47,6 +47,12 @@ export const allRows = () => run<JournalRow[]>("rows", "readonly", (s) => s.getA
 export const saveCapture = (id: string, c: Capture) => run("captures", "readwrite", (s) => s.put(c, id));
 export const loadCapture = (id: string) => run<Capture | undefined>("captures", "readonly", (s) => s.get(id));
 
+/** Puts back the sample history: real runs made earlier, for a visitor who has none of their own. */
+export async function saveHistory(h: { rows: JournalRow[]; memory: MemoryItem[] }): Promise<void> {
+  for (const row of h.rows) await run("rows", "readwrite", (s) => s.put(row));
+  for (const item of h.memory) await run("memory", "readwrite", (s) => s.put(item));
+}
+
 export async function clearAll(): Promise<void> {
   for (const store of ["rows", "captures", "memory"]) await run(store, "readwrite", (s) => s.clear());
 }
