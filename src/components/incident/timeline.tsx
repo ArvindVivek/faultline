@@ -39,6 +39,8 @@ export function Timeline({ view, live }: { view: IncidentView; live?: Reading[] 
   // The first bad second after which most seconds stay bad.
   const begins = readings.find((r, i) => value(r) >= line && readings.slice(i, i + 4).filter((x) => value(x) >= line).length >= Math.min(3, readings.length - i))?.at ?? null;
   const failsAt = Math.min(begins ?? detectedAt, detectedAt);
+  // With no clear start in the readings, the mark is the alarm, and it says so.
+  const isAlarm = failsAt === detectedAt;
   const x = (at: number) => Math.min(100, Math.max(0, (at / tapeEnd) * 100));
   const latest = [...changes].reverse().find((c) => c.at <= failsAt) ?? null;
   const d = readings.map((r, i) => `${i ? "L" : "M"}${x(r.at).toFixed(2)} ${(100 - (value(r) / top) * 92).toFixed(2)}`).join("");
@@ -51,7 +53,7 @@ export function Timeline({ view, live }: { view: IncidentView; live?: Reading[] 
   return (
     <div>
       <div className="overflow-hidden rounded-md border bg-canvas">
-        <div className="relative h-[152px]" role="img" aria-label={`The shop starts failing at ${shopTime(failsAt)}. ${latest ? `The last change before that was ${latest.title}.` : ""}`}>
+        <div className="relative h-[152px]" role="img" aria-label={`${isAlarm ? "The alarm rings" : "The shop starts failing"} at ${shopTime(failsAt)}. ${latest ? `The last change before that was ${latest.title}.` : ""}`}>
           <div className="absolute inset-y-0 right-0 bg-fail-soft" style={{ left: `${x(failsAt)}%` }} />
           <div className="absolute inset-x-0 top-16 bottom-0">
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden className="size-full">
@@ -66,8 +68,8 @@ export function Timeline({ view, live }: { view: IncidentView; live?: Reading[] 
           <div className="absolute inset-y-0 w-px bg-fail" style={{ left: `${x(failsAt)}%` }} />
           {/* A row of its own above the pins, so it can never cover one. */}
           <span className="absolute top-1.5 text-2xs font-medium whitespace-nowrap text-fail" style={x(failsAt) > 60 ? { right: 8 } : { left: `calc(${x(failsAt)}% + 8px)` }}>
-            <span className="max-sm:hidden">Starts failing</span>
-            <span className="sm:hidden">Fails</span> at {shopTime(failsAt)}
+            <span className="max-sm:hidden">{isAlarm ? "Alarm" : "Starts failing"}</span>
+            <span className="sm:hidden">{isAlarm ? "Alarm" : "Fails"}</span> at {shopTime(failsAt)}
           </span>
           {changes.map((c, i) => {
             const before = changes[i - 1];
