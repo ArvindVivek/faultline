@@ -9,8 +9,12 @@ const tag = (ids: string[]) => [...ids].sort().join("+");
 export const untouched = (): RunSpec[] =>
   RUNS.map((variant) => ({ id: `untouched:${variant}`, arm: "untouched", suspects: [], omit: [], variant }));
 
+/**
+ * Runs as long as "put back" does. A copy that stopped earlier could look healthy only because a
+ * second, slower failure had not shown yet, and the suspect would be blamed for both.
+ */
 export const without = (suspects: string[]): RunSpec[] =>
-  RUNS.map((variant) => ({ id: `fixed:${tag(suspects)}:${variant}`, arm: "fixed", suspects, omit: suspects, variant }));
+  RUNS.map((variant) => ({ id: `fixed:${tag(suspects)}:${variant}`, arm: "fixed", suspects, omit: suspects, secondPass: {}, variant }));
 
 export const putBack = (suspects: string[]): RunSpec[] =>
   RUNS.map((variant) => ({
@@ -61,7 +65,7 @@ export function counterTests(suspects: string[], all: Change[]): CounterTest[] {
     {
       id: "different_shoppers",
       label: "Send different shoppers, without the suspect",
-      spec: { id: `counter:${tag(suspects)}:shoppers`, arm: "counter", suspects, omit: suspects, variant: 100 },
+      spec: { id: `counter:${tag(suspects)}:shoppers`, arm: "counter", suspects, omit: suspects, secondPass: {}, variant: 100 },
     },
     ...others.map((c) => ({
       id: `without_${c.id}`,

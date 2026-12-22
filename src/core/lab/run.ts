@@ -29,8 +29,10 @@ export async function runSpec(db: PGlite, facts: IncidentFacts, spec: RunSpec): 
   const mid = judge(records, end);
 
   let final = mid;
-  if (spec.secondPass || spec.repair) {
-    const { apply = [], op = [], restart = [] } = spec.secondPass ?? {};
+  const { apply = [], op = [], restart = [] } = spec.secondPass ?? {};
+  const changesMidway = !!spec.repair || apply.length + op.length + restart.length > 0;
+  // A run that only goes on for longer has its answer as soon as it fails.
+  if (changesMidway || (spec.secondPass && !mid.failed)) {
     const stillOut = spec.omit.filter((id) => !apply.includes(id));
     for (const id of apply) await world.apply(facts.changes.find((c) => c.id === id)!.op);
     for (const o of op) await world.apply(o);
@@ -38,14 +40,15 @@ export async function runSpec(db: PGlite, facts: IncidentFacts, spec: RunSpec): 
     if (spec.repair) await applyActions(world, spec.repair, facts.changes);
     world.send(tapeFor(facts, stillOut, spec.variant), end);
     await world.runUntil(end * 2);
-    final = judge(records, end * 2);
+    // No repair can rescue a request that was already stuck, so a repair is judged on the ones that came after it.
+    final = judge(spec.repair ? records.filter((r) => r.at >= end) : records, end * 2);
   }
 
   return {
     spec,
     failed: final.failed,
     fingerprint: final.print,
-    ...(final !== mid ? { midFailed: mid.failed } : {}),
+    ...(changesMidway ? { midFailed: mid.failed } : {}),
     series: perSecond(records, world.clock.now),
     requests: records.length,
     wallMs: Math.round(performance.now() - began),
