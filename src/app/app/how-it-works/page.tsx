@@ -62,6 +62,7 @@ const PROOF: Evidence = { rebuildMatches: true, suspects: ["c1"], fixed: HEALTHY
 const CASES: { when: string; evidence: Evidence }[] = [
   { when: "Untouched copies do not fail like the live shop", evidence: { ...PROOF, rebuildMatches: false } },
   { when: "No copy ran without the suspect", evidence: { ...PROOF, fixed: [] } },
+  { when: "Without it: some copies fail, some do not", evidence: { ...PROOF, fixed: [run(false), run(true)], isolation: HEALTHY } },
   { when: "Without it: still fails. On its own: fails", evidence: { ...PROOF, fixed: FAILS } },
   { when: "Without it: still fails. On its own: healthy", evidence: { ...PROOF, fixed: FAILS, isolation: HEALTHY } },
   { when: "No copy ran with only the suspect", evidence: { ...PROOF, isolation: [] } },
@@ -83,7 +84,7 @@ const SAFETY: { name: string; rule: string; where: string }[] = [
   { name: "No AI available", rule: "Code tests the newest changes first, then combinations. The verdict rules stay the same.", where: "core/engine/engine.ts" },
   { name: "Approval", rule: "Database changes, turning shoppers away and unpaid orders wait for a person.", where: "core/engine/repairs.ts" },
   { name: "Undo", rule: "Every repair has a way back. A gradual one is undone by itself if the repaired side is not healthy.", where: "core/engine/engine.ts" },
-  { name: "Journal", rule: "Each row holds a SHA-256 hash of itself and the row before it, so an edited or missing row shows.", where: "core/engine/journal.ts" },
+  { name: "Journal", rule: "Each row holds a SHA-256 hash of itself and the row before it. An edited row, or one taken from the middle, breaks the chain. Without its last rows an incident shows as unfinished.", where: "core/engine/journal.ts" },
 ];
 
 const version = (name: keyof typeof pkg.dependencies | keyof typeof pkg.devDependencies) => ({ ...pkg.dependencies, ...pkg.devDependencies })[name].replace("^", "");

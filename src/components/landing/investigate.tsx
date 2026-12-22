@@ -27,7 +27,7 @@ export function Investigate({ facts }: { facts: ReturnType<typeof evidenceData> 
         <div className="lp-cell lg:col-span-5">
           <LogsView rows={logs} title="Inventory log, warnings and errors" />
           <Caption lead="Logs." source={facts.index}>
-            {lines} requests waited for a free database connection and got none in time.
+            The last {lines} warnings and errors all say the same: the request got no database connection in time.
           </Caption>
         </div>
         <div className="lp-cell lg:col-span-7">

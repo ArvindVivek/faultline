@@ -15,7 +15,7 @@ import type { SweepData } from "../sweep";
  * drawn. A missing piece stops the build, so the page can never fall back to made-up evidence.
  */
 
-const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+const read = (path: string) => readFileSync(join(/* turbopackIgnore: true */ process.cwd(), path), "utf8");
 
 function need<T>(value: T | null | undefined, what: string): T {
   if (value === null || value === undefined) throw new Error(`The recorded incidents have no ${what}`);
@@ -63,8 +63,10 @@ export interface LogStep {
 function steps(v: IncidentView): LogStep[] {
   const start = need(v.rows[0], "first row").wall;
   return v.rows.flatMap(({ event: e, wall }): LogStep[] => {
+    // A saved answer loads at once, so the time it took says nothing about the model.
+    const saved = e.type === "agent_finished" || e.type === "theories";
     const step = (title: string, tone: LogStep["tone"] = "plain", tools: ToolCall[] = []) => [
-      { at: `${((wall - start) / 1000).toFixed(1)} s`, title, tone, lookups: tools.map((t) => ({ call: callName(t), result: callResult(t).split(", slowest")[0]! })) },
+      { at: saved ? "saved" : `${((wall - start) / 1000).toFixed(1)} s`, title, tone, lookups: tools.map((t) => ({ call: callName(t), result: callResult(t).split(", slowest")[0]! })) },
     ];
     switch (e.type) {
       case "opened":
@@ -77,7 +79,7 @@ function steps(v: IncidentView): LogStep[] {
         return step(e.matches ? "Rebuilt copies fail the same way" : eventText(e), e.matches ? "plain" : "fail");
       case "verdict": {
         const t = need(v.theories.find((x) => x.id === e.theoryId), e.theoryId);
-        return step(`${blamed(v, t.suspects)}: ${e.verdict.status === "proven" ? "proven" : "not enough"}`);
+        return step(`${blamed(v, t.suspects)}: ${e.verdict.status === "proven" ? "proven" : "not the whole cause"}`);
       }
       case "repair_tested":
         return step(e.healthy ? "Second fix heals the failing copy" : "First fix is not enough", e.healthy ? "ok" : "fail");
@@ -136,7 +138,8 @@ export function evidenceData() {
     trace: need(readTrace(page.result), "trace"),
     plan: need(readPlan(plan.result), "query plan"),
     pool: need(readSamples(pool.result), "connections"),
-    logs: need(readLogs(logs.result), "logs"),
+    // The page says that every line has the same reason, so check it.
+    logs: need(readLogs(logs.result)?.every((l) => l.text.includes("POOL_TIMEOUT")) ? readLogs(logs.result) : null, "logs with one reason"),
     time: need(readBuckets(time.result), "windows"),
     change: readDiff(change.result),
   };

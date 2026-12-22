@@ -162,7 +162,7 @@ export function Architecture({ journal }: { journal: ReturnType<typeof journalDa
         </Panel>
         <dl className="space-y-5 text-base lg:col-span-5">
           {[
-            ["Edits show.", "Each row holds the hash of the row before it, so a changed or missing row breaks the chain."],
+            ["Edits show.", "Each row holds the hash of the row before it, so editing a row, or taking one from the middle, breaks the chain."],
             ["Crashes cost nothing.", "Kill the engine and a new one carries on from the last row. No step runs twice."],
             ["AI is optional.", "Without a model, code tests the newest changes first, then combinations of them."],
           ].map(([name, text]) => (
