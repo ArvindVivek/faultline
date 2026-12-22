@@ -58,6 +58,7 @@ export async function runIncident(s: Scenario, id: string, ask: Ask, extra: Part
   const broken = await breakShop(s);
   if (!broken) return null;
   broken.capture.facts.id = id;
+  broken.capture.facts.openedAtWall = Date.now();
   const store = memoryJournal();
   const journal = await Journal.open(id, store);
   await new Engine({
