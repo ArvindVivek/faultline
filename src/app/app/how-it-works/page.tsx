@@ -99,7 +99,7 @@ export default async function HowItWorks() {
         </Topic>
 
         <Topic id="proof" title="The proof">
-          <p>For each suspect, the same recorded requests are sent to different copies of the shop. Every test runs three times.</p>
+          <p>For each suspect, the same recorded requests are sent to different copies of the shop, and new shoppers follow so a slower failure has time to show. Every test runs three times.</p>
           {REAL_EXAMPLE && <FourCopies view={REAL_EXAMPLE} />}
           <p>One more test asks if the suspect can break a healthy shop on its own. If it cannot, it needed help from something else, and code looks for two changes that only do harm together.</p>
         </Topic>

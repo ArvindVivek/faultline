@@ -210,7 +210,7 @@ function PracticeSection({ data }: { data: PracticeData }) {
             Drills it invented
           </h2>
           <p className="mt-0.5 max-w-[78ch] text-ink-2">
-            {good} of {plural(drills.length, "invented drill")} could be used. The rest had no single right answer, so they were thrown away.
+            {good} of {plural(drills.length, "invented drill")} could be used. The rest had no single right answer, so they were thrown away. These were checked with the shorter copies used before the fix above, so some would pass today.
           </p>
           <ul className="mt-4 divide-y border-y">
             {drills.map((d) => (

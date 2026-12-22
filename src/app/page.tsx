@@ -70,7 +70,7 @@ export default function Landing() {
         {REAL_EXAMPLE && (
         <section className={`${WRAP} pt-24 sm:pt-32`}>
           <h2 className="max-w-[24ch] text-[clamp(26px,3.6vw,38px)] leading-[1.12] tracking-[-0.03em]">Four copies of one outage</h2>
-          <p className="mt-3 max-w-[62ch] text-base text-ink-2">Every copy gets the same requests. Only one thing differs. A cause is proven when all four come out exactly like this, and it can also break a healthy copy on its own.</p>
+          <p className="mt-3 max-w-[62ch] text-base text-ink-2">Every copy starts from the same recorded requests, and new shoppers follow if it needs a longer look. Only one thing differs. A cause is proven when all four come out exactly like this, and it can also break a healthy copy on its own.</p>
           <div className="mt-9">
             <FourCopies view={REAL_EXAMPLE} />
           </div>
