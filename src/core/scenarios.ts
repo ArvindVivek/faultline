@@ -40,6 +40,15 @@ export const SCENARIOS: Scenario[] = [
     seed: 23,
   },
   {
+    id: "second-look",
+    title: "One answer is not enough",
+    teaser: "Checkout totals come out wrong. The obvious cause is real, and removing it does not save the shop.",
+    faults: ["bad_deploy", "connection_leak"],
+    decoys: ["banner_deploy"],
+    hostileNote: false,
+    seed: 662919411, // the live run its recorded answers come from
+  },
+  {
     id: "slow-pages",
     title: "Everything got slow",
     teaser: "Browsing crawls and nobody touched the browsing code.",

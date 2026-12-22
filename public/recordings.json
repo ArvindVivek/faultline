@@ -72,6 +72,19 @@
    }
   ]
  },
+ "109deff03fcc67a4c58e6dad7f50c827b5cbad2b50ae799fed4c9c3f14acc782": {
+  "tests": [
+   {
+    "id": "restart_only",
+    "why": "Keeps c1 in place. If c1 truly causes mismatches, the restarted copy should still fail."
+   },
+   {
+    "id": "different_shoppers",
+    "why": "Removes the coupon path that c2 touches. If c2 drives failures, this copy should stay healthy."
+   }
+  ],
+  "summary": "The theory blames two faults, c1 for mismatches and c2 for database strain. The symptom is only a total mismatch, so c2's link is unproven."
+ },
  "156832f2c22f606505f3d4e68caa0aac1f94727442a127b9a4e90a782897b9af": {
   "order": [
    "r1",
@@ -149,6 +162,35 @@
    }
   ]
  },
+ "2282cbce5567101b8007f417cc28366a135e720735157f579b830b37b493cb78": {
+  "summary": "Checkout failures with TOTAL_MISMATCH most likely trace to c1, which changed how line totals are summed in payments.",
+  "findings": [
+   {
+    "text": "c1 changes line totals to rounded tens of cents, so summed totals can differ from expectedCents and throw TotalMismatch.",
+    "evidence": [
+     "c1",
+     "lookups:c1 read_change"
+    ],
+    "confidence": "high"
+   },
+   {
+    "text": "Error rate rose from 0% to 12% right after c1 while latency stayed flat, matching a check failing on some carts rather than overload.",
+    "evidence": [
+     "c1 around_change: 4 s before 0% errors, 4 s after 12% errors",
+     "c1 around_change: slowest 5% 234 ms before, 221 ms after"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "c2 adds a coupon check in cart/add that never touches payment totals, so it is unlikely to produce TOTAL_MISMATCH.",
+    "evidence": [
+     "c2",
+     "c2 read_change: only adds coupon validation before insertCartItem"
+    ],
+    "confidence": "medium"
+   }
+  ]
+ },
  "29b40cd04222f99b8514a1b583cab45f73bee97e9baa5dde641f2e006cd53634": {
   "summary": "Database and connections look unlikely to explain the failure: pools stay low and query reads match normal levels.",
   "findings": [
@@ -208,6 +250,22 @@
      "connections:inventory"
     ],
     "confidence": "medium"
+   }
+  ]
+ },
+ "3492b2d276cb10319cb00be481250561bbea6a6c176e96e45f1c711fe9e54e2c": {
+  "lookups": [
+   {
+    "tool": "read_change",
+    "target": "c1"
+   },
+   {
+    "tool": "around_change",
+    "target": "c1"
+   },
+   {
+    "tool": "read_change",
+    "target": "c2"
    }
   ]
  },
@@ -296,6 +354,19 @@
    {
     "tool": "around_change",
     "target": "c1"
+   }
+  ]
+ },
+ "48220f8bea31cdc911488b3cf3a274a8391198c14fbd4ba971b4a47a3efc3c1d": {
+  "summary": "Each change breaks a healthy shop in its own way, and removing only one leaves the other failure behind.",
+  "theories": [
+   {
+    "claim": "Two separate faults overlap: c1's rounding likely makes payment totals mismatch, while c2's coupon check likely ties up database connections.",
+    "suspects": [
+     "c1",
+     "c2"
+    ],
+    "prediction": "Removing both c1 and c2 stops both TOTAL_MISMATCH and POOL_TIMEOUT errors."
    }
   ]
  },
@@ -469,6 +540,25 @@
    }
   ]
  },
+ "6574a3729c36607f34143218b2b0b0089b24ebd8d06ea69c633232e76aabc774": {
+  "summary": "The rounding change c1 best fits the TOTAL_MISMATCH failures, while the coupon check c2 looks unlikely because errors began before it shipped.",
+  "theories": [
+   {
+    "claim": "c1 seems to round line totals to tens of cents, so some order totals no longer match the expected amount and payments rejects them.",
+    "suspects": [
+     "c1"
+    ],
+    "prediction": "Without c1, checkouts stop failing with TOTAL_MISMATCH, even with c2 still in place."
+   },
+   {
+    "claim": "The coupon check in c2 might change what the cart stores, making its total differ from payments' total; this is doubtful but worth ruling out.",
+    "suspects": [
+     "c2"
+    ],
+    "prediction": "If c2 is the cause, a copy without it will have no TOTAL_MISMATCH failures."
+   }
+  ]
+ },
  "6671586476078d22dfafc0cac81b33a3fb1c41788373a19c742e186b97feaef9": {
   "summary": "Option r1 undoes the proven cause, the bankTimeoutMs change from 1500 to 250, and it is low risk, so it should be tried first.",
   "order": [
@@ -577,6 +667,22 @@
    }
   ]
  },
+ "76443c9b18ae783edd1d8d111a257d441e5dcc48028847b677672396f70afd3c": {
+  "lookups": [
+   {
+    "tool": "connections",
+    "target": "payments"
+   },
+   {
+    "tool": "query_plan",
+    "target": "insert_order"
+   },
+   {
+    "tool": "connections",
+    "target": "inventory"
+   }
+  ]
+ },
  "7ddb3af67167c1e76c3a2927076ea3915c7f106320adbe9eff091dfd28ccea88": {
   "summary": "The gateway probably runs out of memory and restarts because c2 keeps every rendered page; c3 and c1 look harmless but can be tested.",
   "theories": [
@@ -645,6 +751,34 @@
    {
     "id": "restart_only",
     "why": "Keeps c1 and only restarts payments; if checkouts pass, the rounding theory is wrong."
+   }
+  ]
+ },
+ "9341045864350c90b941434bc9433ce3c0a2d804df0d57b04b9248c9f3b299a2": {
+  "summary": "Checkout fails with TOTAL_MISMATCH at payments, while payments latency and bank calls look normal; the mismatch starts after a change that is not yet tied to it.",
+  "findings": [
+   {
+    "text": "Trace 67 shows payments rejecting the charge with TOTAL_MISMATCH after reading prices, so the mismatch comes from comparing totals, not from slow calls.",
+    "evidence": [
+     "trace:67",
+     "query:units_sold"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "Payments logs show 9 checkouts failing with TOTAL_MISMATCH and 7 orders paid with a shopper note, which suggests totals disagree for some carts.",
+    "evidence": [
+     "logs:payments"
+    ],
+    "confidence": "low"
+   },
+   {
+    "text": "Errors began between 3 and 6 s, not at the 0 to 3 s start, and latency stayed flat, so latency is not the cause; the cause is not confirmed to be any specific change.",
+    "evidence": [
+     "query:over_time",
+     "overview:payments"
+    ],
+    "confidence": "low"
    }
   ]
  },
@@ -829,6 +963,14 @@
    "r1"
   ]
  },
+ "b7b53b5587cf7ebcfe3a4701912975d184ad79b5c8e10f97704ab57f8185b7a1": {
+  "order": [
+   "r1",
+   "r2",
+   "r3"
+  ],
+  "summary": "Undoing both proven changes removes everything that took part, and it returns to a version the shop was healthy with."
+ },
  "bcbf1f33102f909c2b6624757a48a4be58f917602f7efff2d55aeeb151089128": {
   "summary": "add_to_cart fails inside cart's add-item step after a 1000 ms pool wait, while the gateway and most downstream services stay normal.",
   "findings": [
@@ -856,6 +998,22 @@
      "lookups: cart logs 20x POOL_TIMEOUT"
     ],
     "confidence": "low"
+   }
+  ]
+ },
+ "c32cf1e7ae1742461f077eb12dcfcccb631660edc72c9fc8cf54ed745c078ebc": {
+  "lookups": [
+   {
+    "tool": "failing_request",
+    "target": "checkout"
+   },
+   {
+    "tool": "logs",
+    "target": "payments"
+   },
+   {
+    "tool": "over_time",
+    "target": "checkout"
    }
   ]
  },
@@ -1043,6 +1201,36 @@
    {
     "tool": "read_change",
     "target": "c2"
+   }
+  ]
+ },
+ "f33f8e05c5723115e0b77a1a8d795be99d8d2e12a27c0cc843218bac0d90da83": {
+  "summary": "Database connections and query reads look normal, so the database does not clearly explain the 53% TOTAL_MISMATCH checkout failures.",
+  "findings": [
+   {
+    "text": "Payments connections stay flat at 0 across all samples, so a connection leak there is not supported.",
+    "evidence": [
+     "lookups:connections target payments",
+     "0, 0, 0, 0, 0, 0, 0 sampled every 2 s"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "Inventory connections rise and fall (0 to 3) and return to 2, so they do not show a leak.",
+    "evidence": [
+     "lookups:connections target inventory",
+     "0, 2, 1, 3, 2, 0, 2 sampled every 2 s"
+    ],
+    "confidence": "medium"
+   },
+   {
+    "text": "Every query reads its normal page count, so a missing index is unlikely to explain the failures.",
+    "evidence": [
+     "query:insert_order reads 3 pages, normal 3",
+     "query:units_sold reads 3 pages, normal 3",
+     "query:items_in_category reads 2 pages, normal 2"
+    ],
+    "confidence": "medium"
    }
   ]
  },

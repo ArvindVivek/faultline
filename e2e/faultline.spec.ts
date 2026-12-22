@@ -23,6 +23,7 @@ const resolved = (page: Page) => expect(page.getByRole("complementary", { name: 
 const ready: [string, string][] = [
   ["The innocent deploy", "Check coupon codes when adding to cart"],
   ["Two small things", "Set payments bankTimeoutMs"],
+  ["One answer is not enough", "Check coupon codes when adding to cart"],
   ["The customer who gives orders", "Round order totals to whole cents"],
   ["Crash, restart, repeat", "Keep rendered product pages in memory"],
   ["Rush hour", "Set payments poolSize"],
@@ -34,6 +35,7 @@ for (const [title, cause] of ready) {
     await resolved(page);
     await expect(page.getByRole("complementary", { name: "Incident facts" })).toContainText(cause);
     if (title.includes("orders")) await expect(page.getByText("A customer's order note tried to give orders").first()).toBeVisible();
+    if (title === "One answer is not enough") await expect(page.getByText("The Lead saw these results and thought again").filter({ visible: true })).toBeVisible();
     expect(seen.liveCalls).toEqual([]);
     expect(seen.problems).toEqual([]);
   });
