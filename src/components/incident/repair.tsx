@@ -12,7 +12,7 @@ import { SourceTag } from "./investigators";
 import { RunDialog, type RunPick } from "./run-dialog";
 import { Later } from "./section";
 
-function actionDiff(a: RepairAction, view: IncidentView): string {
+export function actionDiff(a: RepairAction, view: IncidentView): string {
   if (a.t === "set") return `- ${a.key}: ${String(a.from)}\n+ ${a.key}: ${String(a.to)}`;
   const change = view.facts.changes.find((c) => c.id === a.changeId);
   return change ? invertDiff(change.diff) : "";
