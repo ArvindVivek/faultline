@@ -143,4 +143,8 @@ https://github.com/ArvindVivek/faultline
 
 ## 3. Additional info
 
+### File upload (project zip)
+/Users/arvind/Documents/Hackathons/Zyrelyx Global AI Hackathon 2026/faultline/submission/faultline-source.zip
+(7.7 MB, the code without this folder. Kept out of git. A fresh unzip, install and `npm run gate` passed on Dec 30.)
+
 [This hackathon's own questions go here once they are pasted from the form.]
