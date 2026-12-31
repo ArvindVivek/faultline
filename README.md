@@ -2,6 +2,8 @@
 
 **An outage responder that finds the cause by experiment, and only repairs what it can prove.**
 
+**[Watch the demo on YouTube](https://youtu.be/Q2qUkMA8iSk)** (2 min 38 s)
+
 When a website breaks, the usual suspect is whatever the team changed last, and it is often innocent. Most AI tools for this job read the logs and tell you what probably happened, which is useful but still a guess. I wanted to see what happens if you let the agents have ideas and then make them prove it, so Faultline rebuilds the outage in throwaway copies, takes each suspect out, puts it back, and lets a short piece of plain code decide what the results mean.
 
 The whole thing runs on a small online shop that lives in your browser tab, with a real Postgres database, so you can break it however you like and watch it get fixed.

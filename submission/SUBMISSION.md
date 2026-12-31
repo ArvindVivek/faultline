@@ -1,6 +1,6 @@
 # Submission: Faultline (YouTube and Devpost)
 
-Zyrelyx Global AI Hackathon. Deadline: December 31, 2026, 7:15 AM PST.
+Zyrelyx Global AI Hackathon. **SUBMITTED December 30, 2026.**
 Copy each field as is. Every number comes from `README.md` and the files in `src/data`.
 
 Everything to upload goes in this folder, `/Users/arvind/Documents/Hackathons/Zyrelyx Global AI Hackathon 2026/faultline/submission`.
@@ -17,9 +17,9 @@ Everything to upload goes in this folder, `/Users/arvind/Documents/Hackathons/Zy
 ## Before you submit
 
 - [x] The GitHub repo is public.
-- [ ] The video is on YouTube as **Public**, between 2 and 4 minutes long, with its captions and thumbnail.
-- [ ] Its URL is pasted into the Devpost form.
-- [ ] https://prove-faultline.vercel.app opens in a private window.
+- [x] The video is on YouTube as **Public**, between 2 and 4 minutes long, with its captions and thumbnail.
+- [x] Its URL is pasted into the Devpost form.
+- [x] https://prove-faultline.vercel.app opens in a private window.
 
 # Part 1: YouTube
 
@@ -154,7 +154,7 @@ https://github.com/ArvindVivek/faultline
 
 **Demo video URL**
 
-[paste the YouTube URL after upload]
+https://youtu.be/Q2qUkMA8iSk
 
 ## 3. Additional info
 
@@ -162,4 +162,3 @@ https://github.com/ArvindVivek/faultline
 /Users/arvind/Documents/Hackathons/Zyrelyx Global AI Hackathon 2026/faultline/submission/faultline-source.zip
 (7.7 MB, the code without this folder. Kept out of git. A fresh unzip, install and `npm run gate` passed on Dec 30.)
 
-[This hackathon's own questions go here once they are pasted from the form.]
