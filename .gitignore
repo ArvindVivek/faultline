@@ -12,3 +12,4 @@ playwright-report
 .scratch
 submission/*.zip
 submission/*.mp4
+video/

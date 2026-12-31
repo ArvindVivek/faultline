@@ -7,15 +7,16 @@ Everything to upload goes in this folder, `/Users/arvind/Documents/Hackathons/Zy
 
 | File | Where it goes |
 |---|---|
-| `faultline-demo.mp4` | YouTube video (still to be made) |
-| `faultline-demo.srt` | YouTube captions (still to be made) |
+| `faultline-demo.mp4` | YouTube video, 2:38, 1440p, captions already in the picture |
+| `faultline-demo.srt` | YouTube captions (for search and translation; the picture has them too) |
+| `faultline-source.zip` | Devpost file upload |
 | `youtube-thumbnail.png` | YouTube thumbnail, 1280x720 |
 | `devpost-thumbnail.png` | Devpost thumbnail, 3:2 |
 | `gallery-01.png` to `gallery-06.png` | Devpost image gallery, in that order |
 
 ## Before you submit
 
-- [ ] The GitHub repo is public.
+- [x] The GitHub repo is public.
 - [ ] The video is on YouTube as **Public**, between 2 and 4 minutes long, with its captions and thumbnail.
 - [ ] Its URL is pasted into the Devpost form.
 - [ ] https://prove-faultline.vercel.app opens in a private window.
@@ -38,6 +39,20 @@ In this video I break a small online shop in two ways at once. The first two ans
 Try it, with no account: https://prove-faultline.vercel.app
 Source: https://github.com/ArvindVivek/faultline
 
+Chapters
+0:00 The last change gets the blame
+0:31 Breaking the shop
+0:45 Agents name the suspects
+1:00 Testing each one on copies
+1:14 The second look
+1:30 The proven repair
+1:44 What agents can't do
+1:59 Proven by code, saved at every step
+2:12 All 55 outages
+2:27 Try it yourself
+
+Everything in the app is real footage of the live site. Waiting time between steps is cut.
+
 Built for the Zyrelyx Global AI Hackathon.
 ```
 
@@ -50,7 +65,7 @@ ai agents, outage, incident response, root cause, sre, multi agent, claude, post
 **Settings**
 
 - Made for kids: No
-- Altered or synthetic content: No (real recording and a real voice)
+- Altered or synthetic content: No (real recording, real voice, plain motion graphics)
 - Category: Science & Technology
 - Visibility: Public
 

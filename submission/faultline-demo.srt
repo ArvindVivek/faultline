@@ -1,0 +1,243 @@
+1
+00:00:00,660 --> 00:00:04,200
+AI agents are starting to run our software
+
+2
+00:00:04,220 --> 00:00:06,880
+and that includes fixing it when it breaks,
+
+3
+00:00:06,900 --> 00:00:08,650
+but when a checkout page goes down,
+
+4
+00:00:08,670 --> 00:00:11,290
+the first thing everyone asks is who shipped
+
+5
+00:00:11,310 --> 00:00:13,930
+something last, even though that change is
+
+6
+00:00:13,950 --> 00:00:17,460
+often innocent and not the cause of error.
+
+7
+00:00:17,480 --> 00:00:19,870
+AI tools can read the logs and tell you what
+
+8
+00:00:19,890 --> 00:00:22,750
+probably happened, but that's still a guess.
+
+9
+00:00:22,770 --> 00:00:24,470
+And a wrong guess in the middle of an outage
+
+10
+00:00:24,490 --> 00:00:26,530
+can make things worse.
+
+11
+00:00:26,550 --> 00:00:28,340
+So I built Faultline, which has to prove the
+
+12
+00:00:28,360 --> 00:00:31,160
+cause before it's allowed to fix anything.
+
+13
+00:00:31,690 --> 00:00:33,880
+Here we have a small online shop running in
+
+14
+00:00:33,900 --> 00:00:36,410
+my browser with the real Postgres database
+
+15
+00:00:36,430 --> 00:00:38,980
+behind it and I'm going to break it in a way
+
+16
+00:00:39,000 --> 00:00:40,940
+where the obvious answer isn't enough.
+
+17
+00:00:40,960 --> 00:00:45,660
+In a few seconds about half of the checkouts start failing.
+
+18
+00:00:45,680 --> 00:00:48,100
+Three investigator agents read the requests,
+
+19
+00:00:48,120 --> 00:00:50,500
+the database, and the recent changes,
+
+20
+00:00:50,520 --> 00:00:53,160
+and then the lead agent turns what they found
+
+21
+00:00:53,180 --> 00:00:54,270
+into theories.
+
+22
+00:00:54,290 --> 00:00:56,430
+It blames the change to order totals first,
+
+23
+00:00:56,450 --> 00:00:59,660
+which is honestly what I would have picked too.
+
+24
+00:00:59,680 --> 00:01:02,120
+But nobody has to take its word for it,
+
+25
+00:01:02,140 --> 00:01:04,500
+because Faultline rebuilds the same outage
+
+26
+00:01:04,519 --> 00:01:08,230
+in sealed copies and takes each suspect out.
+
+27
+00:01:08,250 --> 00:01:09,500
+When it leaves either one out,
+
+28
+00:01:09,520 --> 00:01:11,970
+the copies still fail, so neither answer is
+
+29
+00:01:11,990 --> 00:01:13,760
+good enough by itself.
+
+30
+00:01:14,260 --> 00:01:15,390
+This is my favorite part.
+
+31
+00:01:15,410 --> 00:01:18,190
+The lead agent gets to see what every copy
+
+32
+00:01:18,210 --> 00:01:21,370
+did and it works out that two separate things
+
+33
+00:01:21,390 --> 00:01:22,780
+broke it at once.
+
+34
+00:01:23,530 --> 00:01:25,180
+That new answer goes through the same tests
+
+35
+00:01:25,200 --> 00:01:27,410
+and this time the shop is healthy without
+
+36
+00:01:27,430 --> 00:01:30,560
+them and breaks again when they're put back.
+
+37
+00:01:30,580 --> 00:01:32,990
+Now that the cause is proven,
+
+38
+00:01:33,010 --> 00:01:35,590
+the repair gets tried on failing copies,
+
+39
+00:01:35,610 --> 00:01:37,890
+and then it goes to 10% of the shoppers,
+
+40
+00:01:37,910 --> 00:01:39,260
+then half, then everyone.
+
+41
+00:01:39,280 --> 00:01:41,190
+If it had made things worse,
+
+42
+00:01:41,210 --> 00:01:43,680
+it would have been taken back.
+
+43
+00:01:44,200 --> 00:01:47,550
+Under the hood the agents can only suggest.
+
+44
+00:01:47,570 --> 00:01:50,270
+They hand back IDs from a fixed list and code
+
+45
+00:01:50,290 --> 00:01:53,430
+checks every one, so an agent can't run a
+
+46
+00:01:53,450 --> 00:01:55,070
+command or make up a suspect,
+
+47
+00:01:55,090 --> 00:01:59,150
+even when a customer hides instructions in an order note.
+
+48
+00:01:59,170 --> 00:02:02,180
+The part that says proven is a short piece
+
+49
+00:02:02,200 --> 00:02:04,640
+of plain code with no AI in it,
+
+50
+00:02:04,660 --> 00:02:06,650
+and every step is saved before the next one
+
+51
+00:02:06,670 --> 00:02:09,470
+starts, so I can stop the engine halfway,
+
+52
+00:02:09,490 --> 00:02:12,820
+reload the page, and it picks up where it left off.
+
+53
+00:02:12,840 --> 00:02:15,440
+I also ran every outage you can build in the
+
+54
+00:02:15,460 --> 00:02:18,710
+app and the first time it only got 42 out
+
+55
+00:02:18,730 --> 00:02:21,450
+of 55 because some copies stopped before a
+
+56
+00:02:21,470 --> 00:02:23,230
+slower problem had time to show.
+
+57
+00:02:23,250 --> 00:02:27,090
+I fixed that and now it proves all 55.
+
+58
+00:02:27,110 --> 00:02:29,060
+You can break the shop yourself right now
+
+59
+00:02:29,080 --> 00:02:31,080
+with no account and see if you could find
+
+60
+00:02:31,100 --> 00:02:32,960
+the one that it can't solve.
+
+61
+00:02:32,980 --> 00:02:35,500
+It's called Faultline and the link is below.
