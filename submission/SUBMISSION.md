@@ -9,9 +9,9 @@ Everything to upload goes in this folder, `/Users/arvind/Documents/Hackathons/Zy
 |---|---|
 | `faultline-demo.mp4` | YouTube video (still to be made) |
 | `faultline-demo.srt` | YouTube captions (still to be made) |
-| `youtube-thumbnail.png` | YouTube thumbnail, 1280x720 (still to be made) |
-| `devpost-thumbnail.png` | Devpost thumbnail, 3:2 (still to be made) |
-| `gallery-01.png` to `gallery-05.png` | Devpost image gallery, in that order (still to be made) |
+| `youtube-thumbnail.png` | YouTube thumbnail, 1280x720 |
+| `devpost-thumbnail.png` | Devpost thumbnail, 3:2 |
+| `gallery-01.png` to `gallery-06.png` | Devpost image gallery, in that order |
 
 ## Before you submit
 
@@ -130,11 +130,12 @@ https://github.com/ArvindVivek/faultline
 
 **Image gallery** (upload in this order)
 
-1. `gallery-01.png`: Both first theories fail, the Lead thinks again, and its second answer is proven
-2. `gallery-02.png`: The live shop at the moment it breaks
-3. `gallery-03.png`: The repair, tested on failing copies and then rolled out step by step
-4. `gallery-04.png`: Every outage a visitor can build, before and after the fix
-5. `gallery-05.png`: The journal, where every step can be checked
+1. `gallery-01.png`: Both first theories fail, the Lead thinks again, and its second answer passes every test
+2. `gallery-02.png`: How the shop, engine, experiments, journal and agents fit together
+3. `gallery-03.png`: The live shop at the moment it breaks
+4. `gallery-04.png`: The repair, tested on failing copies and then rolled out step by step
+5. `gallery-05.png`: Every outage a visitor can build, before and after the fix
+6. `gallery-06.png`: The journal, where every step can be checked
 
 **Demo video URL**
 
